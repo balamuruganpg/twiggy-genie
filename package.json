@@ -7,14 +7,15 @@
     "node": ">=22.9"
   },
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "dev": "tsx watch --env-file-if-exists=.env.local src/server.ts",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node --env-file-if-exists=.env dist/server.js",
+    "start": "node --env-file-if-exists=.env.local dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts",
+    "test:unit": "vitest run --project unit"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
@@ -23,6 +24,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@neon/config": "1.18.1",
     "@types/node": "22.20.8",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",

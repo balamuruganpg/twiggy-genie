@@ -4,7 +4,9 @@ import * as schema from "./schema.js";
 
 export function createDb(connectionString: string) {
   const pool = new pg.Pool({
-    connectionString,
+    // Always verify the server certificate. Neon's strings say "require", which a
+    // future pg version will treat as encrypted but unverified.
+    connectionString: connectionString.replace("sslmode=require", "sslmode=verify-full"),
     max: 10,
     connectionTimeoutMillis: 15_000, // allows for an idle Neon database waking up
   });
