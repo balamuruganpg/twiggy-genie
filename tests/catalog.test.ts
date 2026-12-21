@@ -81,7 +81,10 @@ test.each([
   [["milk", "paneer", "GHEE"], ["dairy"]],
   [["may contain peanuts"], ["peanut"]],
   [["wheat, eggs and prawns"], ["gluten", "egg", "shellfish"]],
-  [["peanut butter"], ["peanut"]],
+  [["peanut butter"], ["peanut", "dairy"]], // cautious on purpose
+  [["peanuts - butter"], ["peanut", "dairy"]],
+  [["peanuts \u2013 butter"], ["peanut", "dairy"]],
+  [["peanuts\u2014butter"], ["peanut", "dairy"]],
   [["seafood"], ["shellfish", "fish"]],
   [["Sesame"], ["sesame"]],
   [["peanuts, butter"], ["peanut", "dairy"]],

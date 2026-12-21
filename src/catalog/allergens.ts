@@ -26,10 +26,11 @@ const SYNONYMS: Record<string, readonly Known[]> = {
 };
 
 // Two-word phrases, and words that also cover something the dataset does not record.
+// Never add a phrase that hides an allergen its words would give. "Peanut butter" is
+// deliberately absent: it counts as peanut and dairy, because "peanuts - butter" is a list.
 const PHRASES: Record<string, readonly string[]> = {
   "tree nut": ["tree_nut"],
   "ground nut": ["peanut"],
-  "peanut butter": ["peanut"],
   "sea food": ["shellfish", "fish"],
   seafood: ["shellfish", "fish"],
 };
@@ -75,8 +76,7 @@ function classify(tokens: string[]): { found: string[]; unknown: string[] } {
   return { found, unknown };
 }
 
-// Anything that separates list items, so a phrase cannot span two of them:
-// "peanuts, butter" is two allergens, "peanut butter" is one.
+// Anything that separates list items, so a phrase cannot span two of them.
 const SEPARATORS = /[^\p{L}\p{M}\p{N}\p{Cf}\p{Zs}\p{Pd}\t_'’]+|\b(?:and|or|plus|with)\b/iu;
 
 /**

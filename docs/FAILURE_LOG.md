@@ -18,5 +18,5 @@ Real failures found while building, and what changed.
 - **Cause:** the parser matched phrases exactly and dropped unknown words once it had found a known one.
 - **Fix:** it now reads word by word, finds phrases anywhere, and keeps every word it cannot place.
 - **Also changed:** a dish is never called safe when the user has an allergen the dataset does not record; it is "unverified". Allergen checks also use the original dish name, even if the shown name was replaced.
-- **Second pass:** a follow-up review found that a phrase could span two list items, so "peanuts, butter" became "peanut butter" and lost dairy. Text is now split at separators first.
+- **Second pass:** a follow-up review found that a phrase could span two list items, so "peanuts, butter" became "peanut butter" and lost dairy. Splitting at separators first still missed long dashes. The lasting fix was to delete the "peanut butter" phrase, the only rule that could remove an allergen: when unsure, the parser now blocks too much rather than too little.
 - **Regression tests:** in `tests/catalog.test.ts` and `tests/search.test.ts`.
