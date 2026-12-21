@@ -11,6 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { CITIES, DIETS } from "../constants.js";
 
 // Conventions: money is integer paise. Restaurant and dish ids are plain text
 // without foreign keys, because the catalog lives in memory, not in Postgres.
@@ -24,12 +25,10 @@ export const users = pgTable(
     email: text("email").unique(),
     passwordHash: text("password_hash"),
     name: text("name"),
-    diet: text("diet", { enum: ["veg", "jain", "eggetarian", "nonveg"] }).notNull(),
+    diet: text("diet", { enum: DIETS }).notNull(),
     allergens: text("allergens").array().notNull().default(sql`'{}'::text[]`),
     budgetPaise: integer("budget_paise"),
-    city: text("city", {
-      enum: ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Chennai", "Pune"],
-    }).notNull(),
+    city: text("city", { enum: CITIES }).notNull(),
     addressLine: text("address_line"),
     lat: doublePrecision("lat"),
     lng: doublePrecision("lng"),
