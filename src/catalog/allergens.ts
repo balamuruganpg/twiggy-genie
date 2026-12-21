@@ -44,7 +44,11 @@ const FILLER = new Set(
 /** Lower-case words with a plural "s" removed: "Tree-Nuts" gives ["tree", "nut"]. */
 export function words(text: string): string[] {
   // Latin accents are removed; marks in other scripts, such as Hindi vowels, are kept.
-  const plain = text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFKC");
+  const plain = text
+    .normalize("NFKD")
+    .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFKC");
   return (plain.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map((w) =>
     w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w,
   );
@@ -73,7 +77,7 @@ function classify(tokens: string[]): { found: string[]; unknown: string[] } {
 
 // Anything that separates list items, so a phrase cannot span two of them:
 // "peanuts, butter" is two allergens, "peanut butter" is one.
-const SEPARATORS = /[^\p{L}\p{M}\p{N}\p{Cf} \t_'’-]+|\b(?:and|or|plus|with)\b/iu;
+const SEPARATORS = /[^\p{L}\p{M}\p{N}\p{Cf}\p{Zs}\p{Pd}\t_'’]+|\b(?:and|or|plus|with)\b/iu;
 
 /**
  * Turns free text into allergen names. "groundnuts" becomes "peanut".
@@ -81,7 +85,7 @@ const SEPARATORS = /[^\p{L}\p{M}\p{N}\p{Cf} \t_'’-]+|\b(?:and|or|plus|with)\b/
  * they are matched against dish names and reported as unverified.
  */
 export function parseAllergens(input: readonly string[]): string[] {
-  const all = input.flatMap((raw) => raw.split(SEPARATORS)).map((part) => classify(words(part)));
+  const all = input.flatMap((raw) => raw.normalize("NFKC").split(SEPARATORS)).map((part) => classify(words(part)));
   return [...new Set(all.flatMap(({ found, unknown }) => [...found, ...unknown]))];
 }
 

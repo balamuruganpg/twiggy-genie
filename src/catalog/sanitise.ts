@@ -28,7 +28,7 @@ function isSuspicious(text: string): boolean {
   return mixed.test(plain) || SUSPICIOUS.some((pattern) => pattern.test(plain));
 }
 
-export function tidy(raw: string, tagReplacement: string): string {
+function tidy(raw: string, tagReplacement: string): string {
   return raw
     .normalize("NFKC")
     .replace(/<[^>]*>/g, tagReplacement)

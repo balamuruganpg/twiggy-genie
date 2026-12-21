@@ -88,6 +88,10 @@ test.each([
   [["peanut/butter"], ["peanut", "dairy"]],
   [["peanuts and butter"], ["peanut", "dairy"]],
   [["peanuts\nbutter"], ["peanut", "dairy"]],
+  [["sea\u00a0food"], ["shellfish", "fish"]],
+  [["sea\u2011food"], ["shellfish", "fish"]],
+  [["pea\u200bnuts"], ["peanut"]],
+  [["p\u1ab0eanuts"], ["peanut"]],
   [["seafood allergy"], ["shellfish", "fish"]],
   [["allergic to sea food"], ["shellfish", "fish"]],
   [["peanuts with sesame"], ["peanut", "sesame"]],
@@ -117,12 +121,10 @@ test("accepts common city spellings", () => {
   expect(parseCity("Paris")).toBeNull();
 });
 
-test.each(["Pra\u200bwn Curry", "Pra<b></b>wn Curry", "<i>Prawn</i>Curry", "Prãwn Curry"])(
-  "finds the allergen in a disguised dish name: %j",
-  (name) => {
-    const [r] = raw("restaurants.json");
-    const [d] = raw("dishes.json");
-    const dish = buildCatalog([r], [{ ...d, name, allergens: [] }]).dishes.get("D0001")!;
-    expect(dish.allergens).toEqual(["shellfish"]);
-  },
-);
+test.each([
+  "Pra\u200bwn Curry", "Pra<b></b>wn Curry", "<i>Prawn</i>Curry", "Pr\u0430wn Curry", "Prãwn Curry",
+])("refuses a disguised dish name: %j", (name) => {
+  const [r] = raw("restaurants.json");
+  const [d] = raw("dishes.json");
+  expect(() => buildCatalog([r], [{ ...d, name }])).toThrow();
+});

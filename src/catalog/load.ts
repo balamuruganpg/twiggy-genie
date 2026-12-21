@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { CITIES } from "../constants.js";
 import { allergensInName, parseAllergens, words } from "./allergens.js";
-import { sanitise, tidy } from "./sanitise.js";
+import { sanitise } from "./sanitise.js";
 
 const restaurantRow = z.object({
   id: z.string().regex(/^R\d{3}$/),
@@ -21,7 +21,9 @@ const restaurantRow = z.object({
 const dishRow = z.object({
   id: z.string().regex(/^D\d{4}$/),
   restaurant_id: z.string(),
-  name: z.string().min(1),
+  // Plain characters only: allergen checks read this name, so tags, invisible or
+  // look-alike characters must not be able to disguise a word in it.
+  name: z.string().regex(/^[A-Za-z0-9 ()&'.,/-]+$/),
   veg_type: z.enum(["veg", "egg", "nonveg"]),
   jain_friendly: z.boolean(),
   spice_level: z.number().int().min(0).max(5), // the README says 1 to 5, the data has 0
@@ -72,11 +74,6 @@ function cleanName(raw: string, fallback: string): string {
   return redacted || !text ? fallback : text;
 }
 
-/** The original name read with and without gaps at tags, so neither hides a word. */
-function nameForChecks(raw: string): string {
-  return `${tidy(raw, " ")} . ${tidy(raw, "")}`;
-}
-
 /** Validates and cleans the raw rows. Throws on bad data, which stops the boot. */
 export function buildCatalog(rawRestaurants: unknown, rawDishes: unknown): Catalog {
   const restaurants = new Map<string, Restaurant>();
@@ -109,12 +106,12 @@ export function buildCatalog(rawRestaurants: unknown, rawDishes: unknown): Catal
       id: d.id,
       restaurantId: d.restaurant_id,
       name: cleanName(d.name, `Dish ${d.id}`),
-      nameWords: words(nameForChecks(d.name)),
+      nameWords: words(d.name),
       vegType: d.veg_type,
       jainFriendly: d.jain_friendly,
       spiceLevel: d.spice_level,
       // The name is a second check in case the listed allergens miss one.
-      allergens: [...new Set([...parseAllergens(d.allergens), ...allergensInName(nameForChecks(d.name))])],
+      allergens: [...new Set([...parseAllergens(d.allergens), ...allergensInName(d.name)])],
       pricePaise: d.price * 100,
       prepMinutes: d.prep_minutes,
       rating: d.rating,
