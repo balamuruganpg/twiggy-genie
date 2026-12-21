@@ -8,12 +8,15 @@ One TypeScript service: commerce API, MCP server at `/mcp`, and the Genie web ap
 Needs Node 22.9 or newer and a Postgres database (we use [Neon](https://neon.com)).
 
 1. `npm install`
-2. Copy `.env.example` to `.env` and fill in the connection strings
+2. Copy `.env.example` to `.env.local` and fill in the connection strings
+   (or run `neon link`, which writes that file for you)
 3. `npm run db:migrate`
 4. `npm run db:seed`
 5. `npm run dev`, then open `http://localhost:3000/health`
 
-Checks: `npm run typecheck` and `npm test`.
+Checks: `npm run typecheck` and `npm run test:unit`.
+`npm test` also runs the integration tests. They need a separate Neon branch, with its two
+`TEST_` connection strings in `.env.test.local`, and refuse to run against the app's database.
 
 ## Test logins
 
