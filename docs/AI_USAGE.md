@@ -8,3 +8,4 @@
 | 21 Dec 2026 | Claude Code (Opus 5.5) | Wrote the catalog loader, text sanitiser, allergen matching, ETA, guardrails and search, with tests. Found and fixed its own search bug (see FAILURE_LOG.md) | Pending review |
 | 21 Dec 2026 | Claude Code (Opus 5.5) and its security review plugin | Reviewed the catalog commits; fixed gaps in allergen parsing, safety labels and text sanitising | Pending review |
 | 22 Dec 2026 | Claude Code (Opus 5.5), Neon CLI | Linked the Neon project, created the test branch, ran the migration and seed, added integration tests | Chose Neon and the Singapore region; asked for the setup |
+| 22 Dec 2026 | Claude Code (Opus 5.5) | Wrote carts, previews, orders, cancelling and the status simulator, with tests on Neon. Checked the tests by breaking four safeguards on purpose; all four were caught | Pending review |
