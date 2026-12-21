@@ -1,0 +1,175 @@
+import { words } from "../catalog/allergens.js";
+import { destinationOf, travelMinutes } from "../catalog/geo.js";
+import type { Catalog, Dish, Restaurant } from "../catalog/load.js";
+import { CITIES, type City } from "../constants.js";
+import { findConflicts, type Conflict, type SafetyProfile } from "./guardrails.js";
+
+export interface Shopper extends SafetyProfile {
+  city: City;
+  lat: number | null;
+  lng: number | null;
+}
+
+export interface SearchFilters {
+  query?: string;
+  city?: City; // defaults to the shopper's city
+  cuisine?: string;
+  veg?: boolean; // true: vegetarian dishes only; false: no filter
+  minPricePaise?: number;
+  maxPricePaise?: number;
+  minRating?: number; // restaurant rating
+  maxEtaMinutes?: number;
+  minSpice?: number;
+  maxSpice?: number;
+  limit?: number;
+}
+
+export interface DishView {
+  dish: Dish;
+  etaMinutes: number;
+  safe: boolean;
+  conflicts: Conflict[];
+}
+
+export interface RestaurantView {
+  restaurant: Restaurant;
+  travelMinutes: number;
+  etaApproximate: boolean;
+  dishes: DishView[]; // safe dishes first, then by rating
+}
+
+export interface SearchResult {
+  results: RestaurantView[];
+  totalRestaurants: number; // before `limit`
+  // Filled only when nothing matched, so the assistant can offer a next step.
+  similarNames: Restaurant[];
+  availableInCities: City[];
+}
+
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 20;
+
+function viewRestaurant(
+  shopper: Shopper,
+  restaurant: Restaurant,
+  keep: (dish: Dish, etaMinutes: number) => boolean = () => true,
+): RestaurantView {
+  const destination = destinationOf(shopper);
+  const travel = travelMinutes(restaurant, destination);
+  const dishes = restaurant.dishes
+    .filter((dish) => keep(dish, dish.prepMinutes + travel))
+    .map((dish): DishView => {
+      const conflicts = findConflicts(shopper, dish);
+      const safe = conflicts.length === 0;
+      return { dish, etaMinutes: dish.prepMinutes + travel, safe, conflicts };
+    })
+    .sort((a, b) => Number(b.safe) - Number(a.safe) || b.dish.rating - a.dish.rating);
+  return { restaurant, travelMinutes: travel, etaApproximate: destination.approximate, dishes };
+}
+
+function hasEveryWord(queryWords: string[], text: string): boolean {
+  const target = words(text);
+  return queryWords.every((q) =>
+    // Short words and numbers must match exactly: "7" must not match "71".
+    target.some((t) => t === q || (q.length >= 4 && t.startsWith(q))),
+  );
+}
+
+/**
+ * The query describes the food or names the restaurant, never a mix of both.
+ * Otherwise "chicken biryani" finds Butter Chicken at a place called Biryani Hub.
+ */
+function matchesQuery(queryWords: string[], restaurant: Restaurant, dish: Dish): boolean {
+  return (
+    hasEveryWord(queryWords, `${dish.name} ${restaurant.cuisine}`) ||
+    hasEveryWord(queryWords, restaurant.name)
+  );
+}
+
+/** "Spice House 7" does not exist, so offer "Spice House 64" rather than guess. */
+function findSimilarNames(catalog: Catalog, queryWords: string[], city: City): Restaurant[] {
+  const wanted = queryWords.filter((w) => !/^\d+$/.test(w));
+  return [...catalog.restaurants.values()]
+    .map((r) => {
+      const name = words(r.name);
+      return { r, shared: wanted.filter((w) => name.includes(w)).length };
+    })
+    .filter((x) => x.shared > 0)
+    .sort((a, b) => b.shared - a.shared || Number(b.r.city === city) - Number(a.r.city === city))
+    .slice(0, 3)
+    .map((x) => x.r);
+}
+
+function findMatches(
+  catalog: Catalog,
+  shopper: Shopper,
+  f: SearchFilters,
+  city: City,
+): RestaurantView[] {
+  const cuisine = f.cuisine?.trim().toLowerCase();
+  const queryWords = words(f.query ?? "");
+
+  return [...catalog.restaurants.values()]
+    .filter(
+      (r) =>
+        r.city === city &&
+        (cuisine === undefined || r.cuisine.toLowerCase() === cuisine) &&
+        (f.minRating === undefined || r.rating >= f.minRating),
+    )
+    .map((r) =>
+      viewRestaurant(
+        shopper,
+        r,
+        (dish, eta) =>
+          (!f.veg || dish.vegType === "veg") &&
+          (f.minPricePaise === undefined || dish.pricePaise >= f.minPricePaise) &&
+          (f.maxPricePaise === undefined || dish.pricePaise <= f.maxPricePaise) &&
+          (f.maxEtaMinutes === undefined || eta <= f.maxEtaMinutes) &&
+          (f.minSpice === undefined || dish.spiceLevel >= f.minSpice) &&
+          (f.maxSpice === undefined || dish.spiceLevel <= f.maxSpice) &&
+          matchesQuery(queryWords, r, dish),
+      ),
+    )
+    .filter((view) => view.dishes.length > 0)
+    // Open first, then restaurants with something safe to order, then rating.
+    .sort(
+      (a, b) =>
+        Number(b.restaurant.isOpen) - Number(a.restaurant.isOpen) ||
+        Number(b.dishes[0]!.safe) - Number(a.dishes[0]!.safe) ||
+        b.restaurant.rating - a.restaurant.rating,
+    );
+}
+
+export function searchRestaurants(
+  catalog: Catalog,
+  shopper: Shopper,
+  filters: SearchFilters = {},
+): SearchResult {
+  const city = filters.city ?? shopper.city;
+  const matches = findMatches(catalog, shopper, filters, city);
+  const limit = Math.min(Math.max(filters.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const result: SearchResult = {
+    results: matches.slice(0, limit),
+    totalRestaurants: matches.length,
+    similarNames: [],
+    availableInCities: [],
+  };
+  if (matches.length === 0) {
+    // Distance rules out other cities, so the ETA limit is ignored here.
+    const anywhere = { ...filters, maxEtaMinutes: undefined };
+    result.similarNames = findSimilarNames(catalog, words(filters.query ?? ""), city);
+    result.availableInCities = CITIES.filter(
+      (c) => c !== city && findMatches(catalog, shopper, anywhere, c).length > 0,
+    );
+  }
+  return result;
+}
+
+export function getMenu(
+  catalog: Catalog,
+  shopper: Shopper,
+  restaurantId: string,
+): RestaurantView | null {
+  const restaurant = catalog.restaurants.get(restaurantId);
+  return restaurant ? viewRestaurant(shopper, restaurant) : null;
+}
