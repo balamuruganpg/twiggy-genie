@@ -13,7 +13,7 @@ export interface Context {
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** The parts of a user the ordering rules need. Never includes the login. */
-export async function loadProfile(tx: Tx, userId: string) {
+export async function loadProfile(tx: Db | Tx, userId: string) {
   const [profile] = await tx
     .select({
       diet: users.diet,

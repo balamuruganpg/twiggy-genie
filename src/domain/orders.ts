@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { destinationOf } from "../catalog/geo.js";
 import { confirmations, orderItems, orders } from "../db/schema.js";
 import { DomainError } from "../errors.js";
@@ -229,15 +229,9 @@ export async function placeOrder(
   return trackOrder(ctx, userId, orderId);
 }
 
-/** One order, or the latest one when no id is given. */
-export async function trackOrder({ db }: Context, userId: string, orderId?: string) {
-  const notFound = new DomainError(
-    "NOT_FOUND",
-    orderId === undefined ? "This user has no orders yet." : "No such order for this user.",
-    "Check the order id returned by place_order.",
-  );
-  if (orderId !== undefined && !isUuid(orderId)) throw notFound;
-  const [found] = await db
+/** Newest first. Always limited to one user's own orders. */
+async function findOrders({ db }: Context, userId: string, limit: number, orderId?: string) {
+  const found = await db
     // The database clock also decides cancelling, so the two always agree.
     .select({ order: orders, now: sql`clock_timestamp()`.mapWith(orders.placedAt) })
     .from(orders)
@@ -245,39 +239,59 @@ export async function trackOrder({ db }: Context, userId: string, orderId?: stri
       and(eq(orders.userId, userId), orderId === undefined ? undefined : eq(orders.id, orderId)),
     )
     .orderBy(desc(orders.placedAt))
-    .limit(1);
-  if (!found) throw notFound;
+    .limit(limit);
+  if (found.length === 0) return [];
 
-  const { order, now } = found;
   const items = await db
-    .select({
-      dishId: orderItems.dishId,
-      name: orderItems.name,
-      unitPricePaise: orderItems.unitPricePaise,
-      quantity: orderItems.quantity,
-    })
+    .select()
     .from(orderItems)
-    .where(eq(orderItems.orderId, order.id))
+    .where(inArray(orderItems.orderId, found.map(({ order }) => order.id)))
     .orderBy(orderItems.dishId);
-  const status = orderStatus(order, now);
-  const timeline = statusTimeline(order);
-  return {
-    id: order.id,
-    status,
-    restaurantId: order.restaurantId,
-    restaurantName: order.restaurantName,
-    totalPaise: order.totalPaise,
-    items,
-    deliveryAddress: order.deliveryAddress as DeliveryAddress,
-    placedAt: order.placedAt,
-    cancelledAt: order.cancelledAt,
-    estimatedDeliveryAt: timeline.at(-1)!.at,
-    timeline,
-    canCancel: status === "PLACED" || status === "ACCEPTED",
-  };
+  return found.map(({ order, now }) => {
+    const status = orderStatus(order, now);
+    const timeline = statusTimeline(order);
+    return {
+      id: order.id,
+      status,
+      restaurantId: order.restaurantId,
+      restaurantName: order.restaurantName,
+      totalPaise: order.totalPaise,
+      items: items
+        .filter((item) => item.orderId === order.id)
+        .map(({ orderId: _, ...item }) => item),
+      deliveryAddress: order.deliveryAddress as DeliveryAddress,
+      placedAt: order.placedAt,
+      cancelledAt: order.cancelledAt,
+      estimatedDeliveryAt: timeline.at(-1)!.at,
+      timeline,
+      canCancel: status === "PLACED" || status === "ACCEPTED",
+    };
+  });
 }
 
-export type OrderView = Awaited<ReturnType<typeof trackOrder>>;
+export type OrderView = Awaited<ReturnType<typeof findOrders>>[number];
+
+export function listOrders(ctx: Context, userId: string): Promise<OrderView[]> {
+  return findOrders(ctx, userId, 20);
+}
+
+/** One order, or the latest one when no id is given. */
+export async function trackOrder(
+  ctx: Context,
+  userId: string,
+  orderId?: string,
+): Promise<OrderView> {
+  const valid = orderId === undefined || isUuid(orderId);
+  const [order] = valid ? await findOrders(ctx, userId, 1, orderId) : [];
+  if (!order) {
+    throw new DomainError(
+      "NOT_FOUND",
+      orderId === undefined ? "This user has no orders yet." : "No such order for this user.",
+      "Check the order id returned by place_order.",
+    );
+  }
+  return order;
+}
 
 export async function cancelOrder(
   ctx: Context,
