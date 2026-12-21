@@ -1,0 +1,163 @@
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { hashPassword, verifyPassword } from "../auth/password.js";
+import { issueToken } from "../auth/tokens.js";
+import { parseAllergens } from "../catalog/allergens.js";
+import { CITY_CENTRES, distanceKm, parseCity } from "../catalog/geo.js";
+import { CITIES, DIETS } from "../constants.js";
+import { users } from "../db/schema.js";
+import { DomainError } from "../errors.js";
+import type { Context } from "./context.js";
+
+export const SESSION_DAYS = 30;
+const MCP_TOKEN_DAYS = 90;
+const MAX_KM_FROM_CENTRE = 60;
+
+const diet = z.enum(DIETS);
+const allergens = z.array(z.string().max(100)).max(30).transform(parseAllergens);
+const city = z.string().transform((value, issue) => {
+  const found = parseCity(value);
+  if (found) return found;
+  issue.addIssue({ code: "custom", message: `must be one of: ${CITIES.join(", ")}` });
+  return z.NEVER;
+});
+const budget = z.number().min(0).max(1_000_000).nullable(); // rupees per order; null: no limit
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email().max(254));
+
+export const evalProfileInput = z.object({
+  diet,
+  allergens: allergens.default([]),
+  city,
+  budget: budget.optional(),
+});
+
+const profileFields = {
+  name: z.string().trim().min(1).max(80).nullable(),
+  diet,
+  allergens,
+  city,
+  budget,
+  address_line: z.string().trim().min(1).max(200).nullable(),
+  lat: z.number().min(-90).max(90).nullable(),
+  lng: z.number().min(-180).max(180).nullable(),
+};
+
+export const profilePatchInput = z.strictObject(profileFields).partial();
+
+export const signUpInput = z.strictObject({
+  ...profilePatchInput.shape,
+  email,
+  password: z.string().min(8, "must have at least 8 characters").max(128),
+  diet,
+  city,
+});
+
+export const logInInput = z.object({ email, password: z.string().max(128) });
+
+const toPaise = (rupees: number | null) => (rupees === null ? null : Math.round(rupees * 100));
+
+/** Turns validated input into columns, and rejects a location outside the city. */
+function toColumns(input: z.output<typeof profilePatchInput>, currentCity?: string) {
+  const { budget, address_line, lat, lng, ...same } = input;
+  if ((lat == null) !== (lng == null)) {
+    throw new DomainError("INVALID_INPUT", "lat and lng go together.", "Send both or neither.");
+  }
+  const cityName = CITIES.find((c) => c === (same.city ?? currentCity));
+  if (lat != null && lng != null && cityName) {
+    if (distanceKm({ lat, lng }, CITY_CENTRES[cityName]) > MAX_KM_FROM_CENTRE) {
+      throw new DomainError(
+        "INVALID_INPUT",
+        `That location is too far from ${cityName}.`,
+        "Choose the right city, or leave the location out to use the city centre.",
+      );
+    }
+  }
+  const moved = same.city !== undefined || address_line !== undefined;
+  return {
+    ...same,
+    ...(budget !== undefined && { budgetPaise: toPaise(budget) }),
+    ...(address_line !== undefined && { addressLine: address_line }),
+    // A new address without a location must not keep the old one's coordinates.
+    ...((moved || lat !== undefined) && { lat: lat ?? null, lng: lng ?? null }),
+  };
+}
+
+export async function signUp({ db }: Context, input: z.output<typeof signUpInput>) {
+  const { email, password, diet, city, ...rest } = input;
+  const columns = toColumns({ ...rest, city });
+  const passwordHash = await hashPassword(password);
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      .values({ ...columns, email, passwordHash, diet, city })
+      .onConflictDoNothing({ target: users.email })
+      .returning({ id: users.id });
+    if (!user) {
+      throw new DomainError("EMAIL_TAKEN", "This email already has an account.", "Log in instead.");
+    }
+    return issueToken(tx, user.id, "session", SESSION_DAYS);
+  });
+}
+
+// Checked when the email is unknown, so both failures take the same time.
+let decoy: Promise<string> | undefined;
+
+export async function logIn({ db }: Context, input: z.output<typeof logInInput>) {
+  const [user] = await db
+    .select({ id: users.id, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.email, input.email));
+  const stored = user?.passwordHash ?? (await (decoy ??= hashPassword("no such user")));
+  const correct = await verifyPassword(input.password, stored);
+  if (!user || !correct) {
+    // One message for both, so it does not reveal which emails have accounts.
+    throw new DomainError("INVALID_LOGIN", "Wrong email or password.", "Check both and try again.");
+  }
+  return issueToken(db, user.id, "session", SESSION_DAYS);
+}
+
+/** For automated tests: a fresh user with this profile and a token, no password. */
+export async function createEvalUser(
+  { db }: Context,
+  input: z.output<typeof evalProfileInput>,
+): Promise<string> {
+  const { budget = null, ...profile } = input;
+  return db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      .values({ ...profile, budgetPaise: toPaise(budget) })
+      .returning({ id: users.id });
+    return issueToken(tx, user!.id, "eval", null);
+  });
+}
+
+/** A separate token for Claude, Cursor or another MCP client. */
+export function createMcpToken({ db }: Context, userId: string): Promise<string> {
+  return issueToken(db, userId, "session", MCP_TOKEN_DAYS);
+}
+
+export async function getAccount({ db }: Context, userId: string) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user) throw new DomainError("NOT_FOUND", "User not found.", "Sign in again.");
+  const { passwordHash: _, ...account } = user; // the hash never leaves this file
+  return account;
+}
+
+export type Account = Awaited<ReturnType<typeof getAccount>>;
+
+export async function updateAccount(
+  ctx: Context,
+  userId: string,
+  input: z.output<typeof profilePatchInput>,
+): Promise<Account> {
+  const current = await getAccount(ctx, userId);
+  const columns = toColumns(input, current.city);
+  if (Object.keys(columns).length > 0) {
+    await ctx.db.update(users).set(columns).where(eq(users.id, userId));
+  }
+  return getAccount(ctx, userId);
+}

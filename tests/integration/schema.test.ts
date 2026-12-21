@@ -1,9 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, expect, test } from "vitest";
-import { verifyPassword } from "../../src/auth/password.js";
+import { findUserId } from "../../src/auth/tokens.js";
+import { loadCatalog } from "../../src/catalog/load.js";
 import { createDb } from "../../src/db/client.js";
 import { DEMO_EMAIL, DEMO_PASSWORD, seedDemoUser } from "../../src/db/demo-user.js";
 import { cartItems, carts, confirmations, users } from "../../src/db/schema.js";
+import { logIn } from "../../src/domain/users.js";
 import { testDatabase } from "./env.js";
 
 const { db, close } = createDb(testDatabase().pooled);
@@ -16,6 +18,7 @@ const constraint = (query: PromiseLike<unknown>) =>
     (e: { cause?: { constraint?: string } }) => e.cause?.constraint,
   );
 
+// Only this test may touch the demo user: test files run at the same time.
 test("seeding twice keeps one demo user, restores it and empties its cart", async () => {
   await seedDemoUser(db);
   const [user] = await db.select().from(users).where(eq(users.email, DEMO_EMAIL));
@@ -29,7 +32,9 @@ test("seeding twice keeps one demo user, restores it and empties its cart", asyn
   const after = await db.select().from(users).where(eq(users.email, DEMO_EMAIL));
   expect(after).toHaveLength(1);
   expect(after[0]).toMatchObject({ id: user!.id, diet: "veg" });
-  expect(await verifyPassword(DEMO_PASSWORD, after[0]!.passwordHash!)).toBe(true);
+  const login = { email: DEMO_EMAIL, password: DEMO_PASSWORD };
+  const token = await logIn({ db, catalog: loadCatalog() }, login);
+  expect(await findUserId(db, token)).toBe(user!.id);
   expect(await db.select().from(cartItems).where(eq(cartItems.cartId, cart!.id))).toEqual([]);
   const [emptied] = await db.select().from(carts).where(eq(carts.id, cart!.id));
   expect(emptied!.version).toBe(cart!.version + 1);
