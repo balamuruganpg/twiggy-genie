@@ -2,7 +2,7 @@ import { Writable } from "node:stream";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, test } from "vitest";
 import { buildApp } from "../../src/app.js";
-import { findUserId } from "../../src/auth/tokens.js";
+import { findToken } from "../../src/auth/tokens.js";
 import { loadCatalog } from "../../src/catalog/load.js";
 import { createDb } from "../../src/db/client.js";
 import { authTokens, users } from "../../src/db/schema.js";
@@ -24,7 +24,8 @@ afterAll(async () => {
   await close();
 });
 
-type Method = "GET" | "POST" | "PATCH";
+type Method = "GET" | "POST" | "PATCH" | "DELETE";
+const findOwner = async (token: string) => (await findToken(db, token))?.userId ?? null;
 let nextIp = 1;
 /** A client with its own address and either a cookie or a bearer token. */
 const client = (auth: { cookie?: string; token?: string } = {}, ip = `10.0.0.${nextIp++}`) => {
@@ -44,6 +45,7 @@ const client = (auth: { cookie?: string; token?: string } = {}, ip = `10.0.0.${n
   return {
     get: (url: string) => call("GET", url),
     post: (url: string, body?: object) => call("POST", url, body),
+    delete: (url: string) => call("DELETE", url),
     patch: (url: string, body: object) => call("PATCH", url, body),
   };
 };
@@ -139,8 +141,8 @@ describe.concurrent("accounts", () => {
     const created = await client().post("/api/auth/signup", signUpBody());
     const session = sessionOf(created.res).value;
     const { body } = await client({ cookie: session }).post("/api/me/mcp-token");
-    const userId = (await findUserId(db, body.token))!;
-    expect(userId).toBe(await findUserId(db, session));
+    const userId = (await findOwner(body.token))!;
+    expect(userId).toBe(await findOwner(session));
     const rows = await db.select().from(authTokens).where(eq(authTokens.userId, userId));
     expect(rows).toHaveLength(2);
     expect(JSON.stringify(rows)).not.toContain(body.token);
@@ -149,6 +151,21 @@ describe.concurrent("accounts", () => {
       .set({ expiresAt: sql`now() - interval '1 second'` })
       .where(eq(authTokens.userId, userId));
     expect((await client({ token: body.token }).get("/api/me")).status).toBe(401);
+  });
+
+  test("a token given to an assistant can order, but not change the account", async () => {
+    const created = await client().post("/api/auth/signup", signUpBody());
+    const me = client({ cookie: sessionOf(created.res).value });
+    const first = client({ token: (await me.post("/api/me/mcp-token")).body.token });
+    expect((await first.get("/api/cart")).status).toBe(200);
+    expect((await first.patch("/api/me", { allergens: [] })).body.error.code).toBe("LOGIN_REQUIRED");
+    expect((await first.post("/api/me/mcp-token")).status).toBe(403);
+
+    const second = client({ token: (await me.post("/api/me/mcp-token")).body.token });
+    expect((await first.get("/api/cart")).status).toBe(401); // replaced
+    expect((await me.delete("/api/me/mcp-token")).status).toBe(200);
+    expect((await second.get("/api/cart")).status).toBe(401); // cancelled
+    expect((await me.get("/api/me")).body.allergens).toEqual(["peanut"]);
   });
 
   test("log-in attempts are limited per address", async () => {
@@ -189,7 +206,7 @@ describe.concurrent("eval tokens", () => {
       Array.from({ length: 50 }, () => one.post("/api/eval/token", { diet: "veg", city: "Delhi" })),
     );
     expect(all.every((r) => r.status === 200)).toBe(true);
-    const owners = await Promise.all(all.map((r) => findUserId(db, r.body.token)));
+    const owners = await Promise.all(all.map((r) => findOwner(r.body.token)));
     expect(new Set(owners).size).toBe(50);
     expect(owners).not.toContain(null);
   });

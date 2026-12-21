@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
-import { requestToken, requireUser, SESSION_COOKIE } from "../auth/authenticate.js";
-import { revokeToken } from "../auth/tokens.js";
+import { requestToken, requireLogin, requireUser, SESSION_COOKIE } from "../auth/authenticate.js";
+import { revokeMcpTokens, revokeToken } from "../auth/tokens.js";
 import type { Context } from "../domain/context.js";
 import {
   createEvalUser,
@@ -15,8 +15,9 @@ import {
   signUpInput,
   updateAccount,
 } from "../domain/users.js";
+import { parse } from "../errors.js";
 import { presentAccount } from "../present.js";
-import { parse } from "./errors.js";
+
 
 const perMinute = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
 
@@ -48,14 +49,19 @@ export function accountRoutes(app: FastifyInstance, ctx: Context, secureCookies:
   });
 
   app.patch("/api/me", async (request) => {
-    const userId = await requireUser(ctx.db, requestToken(request));
+    const userId = await requireLogin(ctx.db, requestToken(request));
     const changes = parse(profilePatchInput, request.body);
     return presentAccount(await updateAccount(ctx, userId, changes));
   });
 
   app.post("/api/me/mcp-token", perMinute(10), async (request) => {
-    const userId = await requireUser(ctx.db, requestToken(request));
+    const userId = await requireLogin(ctx.db, requestToken(request));
     return { token: await createMcpToken(ctx, userId) };
+  });
+
+  app.delete("/api/me/mcp-token", async (request) => {
+    await revokeMcpTokens(ctx.db, await requireLogin(ctx.db, requestToken(request)));
+    return { ok: true };
   });
 
   // Part of the test contract: open to anyone, and creates only an empty new user.

@@ -56,12 +56,12 @@ export const authTokens = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["session", "eval"] }).notNull(),
+    kind: text("kind", { enum: ["session", "mcp", "eval"] }).notNull(),
     expiresAt: timestamptz("expires_at"), // null: does not expire
     createdAt: timestamptz("created_at").notNull().defaultNow(),
   },
   (t) => [
-    check("auth_tokens_kind_valid", sql`${t.kind} in ('session', 'eval')`),
+    check("auth_tokens_kind_valid", sql`${t.kind} in ('session', 'mcp', 'eval')`),
     index("auth_tokens_user_id_idx").on(t.userId),
   ],
 );

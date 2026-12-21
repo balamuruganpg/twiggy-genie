@@ -1,7 +1,10 @@
+import { z } from "zod";
+
 export type ErrorCode =
   | "INVALID_INPUT"
   | "NOT_FOUND"
   | "UNAUTHENTICATED"
+  | "LOGIN_REQUIRED"
   | "INVALID_LOGIN"
   | "EMAIL_TAKEN"
   | "RATE_LIMITED"
@@ -31,3 +34,27 @@ export class DomainError extends Error {
     this.name = "DomainError";
   }
 }
+
+export function errorBody(error: DomainError) {
+  const { code, message, hint, details } = error;
+  return { error: { code, message, hint, details } };
+}
+
+/** Validates input, and names every wrong field in one readable error. */
+export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
+  const result = schema.safeParse(input ?? {});
+  if (result.success) return result.data;
+  const problems = result.error.issues.map((issue) =>
+    issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+  );
+  throw new DomainError("INVALID_INPUT", problems.join("; "), "Fix these fields and try again.");
+}
+
+/** Safe to log. A failed query's own message lists its values, so only its cause is used. */
+export function describeUnexpected(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  return cause instanceof Error ? `${cause.name}: ${cause.message}` : "Unknown error";
+}
+
+export const unexpectedError = () =>
+  new DomainError("INTERNAL", "Something went wrong on our side.", "Try again shortly.");

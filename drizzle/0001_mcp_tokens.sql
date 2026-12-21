@@ -1,0 +1,2 @@
+ALTER TABLE "auth_tokens" DROP CONSTRAINT "auth_tokens_kind_valid";--> statement-breakpoint
+ALTER TABLE "auth_tokens" ADD CONSTRAINT "auth_tokens_kind_valid" CHECK ("auth_tokens"."kind" in ('session', 'mcp', 'eval'));

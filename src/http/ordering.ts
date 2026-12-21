@@ -10,6 +10,7 @@ import {
   trackOrder,
 } from "../domain/orders.js";
 import { getMenuFor, searchFor } from "../domain/shop.js";
+import { parse } from "../errors.js";
 import { cartItemInput, placeOrderInput, previewInput, searchInput, toFilters } from "../inputs.js";
 import {
   presentCart,
@@ -18,7 +19,6 @@ import {
   presentPreview,
   presentSearch,
 } from "../present.js";
-import { parse } from "./errors.js";
 
 /** A URL holds only text, so "300" and "true" become a number and a boolean. */
 function fromQuery(query: unknown): Record<string, unknown> {

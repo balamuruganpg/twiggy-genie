@@ -10,11 +10,13 @@ import type { Tx } from "../domain/context.js";
  */
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
+export type TokenKind = (typeof authTokens.$inferSelect)["kind"];
+
 /** Returns the token once. Only its hash is stored. `days` null: never expires. */
 export async function issueToken(
   db: Db | Tx,
   userId: string,
-  kind: "session" | "eval",
+  kind: TokenKind,
   days: number | null,
 ): Promise<string> {
   const token = `twg_${randomBytes(32).toString("base64url")}`;
@@ -27,9 +29,9 @@ export async function issueToken(
   return token;
 }
 
-export async function findUserId(db: Db, token: string): Promise<string | null> {
+export async function findToken(db: Db, token: string) {
   const [row] = await db
-    .select({ userId: authTokens.userId })
+    .select({ userId: authTokens.userId, kind: authTokens.kind })
     .from(authTokens)
     .where(
       and(
@@ -37,9 +39,15 @@ export async function findUserId(db: Db, token: string): Promise<string | null> 
         or(isNull(authTokens.expiresAt), gt(authTokens.expiresAt, sql`now()`)),
       ),
     );
-  return row?.userId ?? null;
+  return row ?? null;
 }
 
 export async function revokeToken(db: Db, token: string): Promise<void> {
   await db.delete(authTokens).where(eq(authTokens.tokenHash, hash(token)));
+}
+
+export async function revokeMcpTokens(db: Db | Tx, userId: string): Promise<void> {
+  await db
+    .delete(authTokens)
+    .where(and(eq(authTokens.userId, userId), eq(authTokens.kind, "mcp")));
 }

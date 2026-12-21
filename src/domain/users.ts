@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword, verifyPassword } from "../auth/password.js";
-import { issueToken } from "../auth/tokens.js";
+import { issueToken, revokeMcpTokens } from "../auth/tokens.js";
 import { parseAllergens } from "../catalog/allergens.js";
 import { CITY_CENTRES, distanceKm, parseCity } from "../catalog/geo.js";
 import { CITIES, DIETS } from "../constants.js";
@@ -135,9 +135,12 @@ export async function createEvalUser(
   });
 }
 
-/** A separate token for Claude, Cursor or another MCP client. */
+/** A token for Claude, Cursor or another MCP client. A new one replaces the old one. */
 export function createMcpToken({ db }: Context, userId: string): Promise<string> {
-  return issueToken(db, userId, "session", MCP_TOKEN_DAYS);
+  return db.transaction(async (tx) => {
+    await revokeMcpTokens(tx, userId);
+    return issueToken(tx, userId, "mcp", MCP_TOKEN_DAYS);
+  });
 }
 
 export async function getAccount({ db }: Context, userId: string) {

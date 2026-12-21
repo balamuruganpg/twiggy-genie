@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, expect, test } from "vitest";
-import { findUserId } from "../../src/auth/tokens.js";
+import { findToken } from "../../src/auth/tokens.js";
 import { loadCatalog } from "../../src/catalog/load.js";
 import { createDb } from "../../src/db/client.js";
 import { DEMO_EMAIL, DEMO_PASSWORD, seedDemoUser } from "../../src/db/demo-user.js";
@@ -34,7 +34,7 @@ test("seeding twice keeps one demo user, restores it and empties its cart", asyn
   expect(after[0]).toMatchObject({ id: user!.id, diet: "veg" });
   const login = { email: DEMO_EMAIL, password: DEMO_PASSWORD };
   const token = await logIn({ db, catalog: loadCatalog() }, login);
-  expect(await findUserId(db, token)).toBe(user!.id);
+  expect((await findToken(db, token))?.userId).toBe(user!.id);
   expect(await db.select().from(cartItems).where(eq(cartItems.cartId, cart!.id))).toEqual([]);
   const [emptied] = await db.select().from(carts).where(eq(carts.id, cart!.id));
   expect(emptied!.version).toBe(cart!.version + 1);
