@@ -29,7 +29,7 @@ The log-in page is not built yet (see below).
 | Feature | Status |
 |---|---|
 | Database schema, migration, demo user | Done |
-| Catalog, search and guardrails | Not started |
+| Catalog, search filters, ETA, diet and allergen rules | Done, not exposed yet |
 | M1 Sign-up, log-in, profile | Not started |
 | M2 Commerce API and order-status simulator | Not started |
 | M3 MCP server | Not started |
