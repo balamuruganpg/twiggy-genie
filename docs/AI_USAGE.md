@@ -10,3 +10,4 @@
 | 22 Dec 2026 | Claude Code (Opus 5.5), Neon CLI | Linked the Neon project, created the test branch, ran the migration and seed, added integration tests | Chose Neon and the Singapore region; asked for the setup |
 | 22 Dec 2026 | Claude Code (Opus 5.5) | Wrote carts, previews, orders, cancelling and the status simulator, with tests on Neon. Checked the tests by breaking four safeguards on purpose; all four were caught | Pending review |
 | 22 Dec 2026 | Claude Code (Opus 5.5) | Wrote sign-up, log-in, profiles, eval tokens and the commerce API routes, with tests; placed a real order through the built server | Pending review |
+| 22 Dec 2026 | Claude Code (Opus 5.5) | Wrote the MCP server and its 8 tools, with tests; checked it with the official MCP Inspector and an older MCP client. Limited what an MCP token can do after an automated security review | Pending review |
