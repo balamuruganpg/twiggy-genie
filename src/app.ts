@@ -5,6 +5,7 @@ import type { Context } from "./domain/context.js";
 import { accountRoutes } from "./http/account.js";
 import { handleErrors } from "./http/errors.js";
 import { orderingRoutes } from "./http/ordering.js";
+import { mcpRoutes } from "./mcp/route.js";
 
 export interface AppOptions {
   secureCookies?: boolean;
@@ -25,5 +26,6 @@ export async function buildApp(ctx: Context, options: AppOptions = {}) {
   app.get("/health", async () => ({ ok: true }));
   accountRoutes(app, ctx, options.secureCookies ?? false);
   orderingRoutes(app, ctx);
+  mcpRoutes(app, ctx);
   return app;
 }
