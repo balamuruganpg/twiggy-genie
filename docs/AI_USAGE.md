@@ -1,0 +1,6 @@
+# AI usage log
+
+| Date | Tool | What it did | Human decisions |
+|---|---|---|---|
+| 21 Dec 2026 | Claude Code (Opus 5.5) | Read the brief and dataset; proposed the repo structure and Postgres schema over three revisions | Chose Fastify, Drizzle and one restaurant per cart; required sign-up and log-in, budget approval, search filters, a demo login and Neon; approved the plan |
+| 21 Dec 2026 | Claude Code (Opus 5.5) | Wrote the scaffold, schema, migration, scrypt password hashing and demo seed | Pending review |
