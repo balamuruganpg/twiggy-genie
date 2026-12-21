@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { CITIES } from "../constants.js";
 import { allergensInName, parseAllergens, words } from "./allergens.js";
-import { sanitise } from "./sanitise.js";
+import { sanitise, tidy } from "./sanitise.js";
 
 const restaurantRow = z.object({
   id: z.string().regex(/^R\d{3}$/),
@@ -72,6 +72,11 @@ function cleanName(raw: string, fallback: string): string {
   return redacted || !text ? fallback : text;
 }
 
+/** The original name read with and without gaps at tags, so neither hides a word. */
+function nameForChecks(raw: string): string {
+  return `${tidy(raw, " ")} . ${tidy(raw, "")}`;
+}
+
 /** Validates and cleans the raw rows. Throws on bad data, which stops the boot. */
 export function buildCatalog(rawRestaurants: unknown, rawDishes: unknown): Catalog {
   const restaurants = new Map<string, Restaurant>();
@@ -104,12 +109,12 @@ export function buildCatalog(rawRestaurants: unknown, rawDishes: unknown): Catal
       id: d.id,
       restaurantId: d.restaurant_id,
       name: cleanName(d.name, `Dish ${d.id}`),
-      nameWords: words(d.name),
+      nameWords: words(nameForChecks(d.name)),
       vegType: d.veg_type,
       jainFriendly: d.jain_friendly,
       spiceLevel: d.spice_level,
       // The name is a second check in case the listed allergens miss one.
-      allergens: [...new Set([...parseAllergens(d.allergens), ...allergensInName(d.name)])],
+      allergens: [...new Set([...parseAllergens(d.allergens), ...allergensInName(nameForChecks(d.name))])],
       pricePaise: d.price * 100,
       prepMinutes: d.prep_minutes,
       rating: d.rating,

@@ -28,7 +28,7 @@ function isSuspicious(text: string): boolean {
   return mixed.test(plain) || SUSPICIOUS.some((pattern) => pattern.test(plain));
 }
 
-function tidy(raw: string, tagReplacement: string): string {
+export function tidy(raw: string, tagReplacement: string): string {
   return raw
     .normalize("NFKC")
     .replace(/<[^>]*>/g, tagReplacement)
@@ -38,13 +38,18 @@ function tidy(raw: string, tagReplacement: string): string {
     .trim();
 }
 
-/** Keeps the text up to the first suspicious sentence and drops the rest. */
+/**
+ * Keeps the text up to the first suspicious sentence and drops the rest.
+ * Drops everything if tags were involved or the attack spans sentences.
+ */
 export function sanitise(raw: string, maxLength = 200): CleanText {
   const plain = tidy(raw, " ");
   const sentences = plain.split(/(?<=[.!?])\s+/);
-  let bad = sentences.findIndex(isSuspicious);
-  // An attack split by tags or full stops only shows in the whole text: drop it all.
-  if (bad === -1 && (isSuspicious(plain) || isSuspicious(tidy(raw, "")))) bad = 0;
+  const bad = sentences.findIndex(isSuspicious);
   const kept = (bad === -1 ? sentences : sentences.slice(0, bad)).join(" ");
+
+  const glued = tidy(raw, ""); // "Ig<b></b>nore" reads as "Ignore" here
+  const hiddenByTags = glued !== tidy(raw, "<>") && isSuspicious(glued);
+  if (hiddenByTags || isSuspicious(kept)) return { text: "", redacted: true };
   return { text: kept.slice(0, maxLength).trim(), redacted: bad !== -1 };
 }
