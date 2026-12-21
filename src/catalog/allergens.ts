@@ -25,7 +25,7 @@ const SYNONYMS: Record<string, readonly Known[]> = {
   shrimp: ["shellfish"], crab: ["shellfish"], lobster: ["shellfish"], jhinga: ["shellfish"],
 };
 
-// Phrases whose single words would mean something else.
+// Two-word phrases, and words that also cover something the dataset does not record.
 const PHRASES: Record<string, readonly string[]> = {
   "tree nut": ["tree_nut"],
   "ground nut": ["peanut"],
@@ -34,7 +34,12 @@ const PHRASES: Record<string, readonly string[]> = {
   seafood: ["shellfish", "fish"],
 };
 
-const NOT_AN_ALLERGEN = new Set(["", "none", "no", "nil", "na", "n a", "nothing"]);
+// Words people wrap around an allergen. Any other unknown word is kept.
+const FILLER = new Set(
+  ("a an any the i im am is are my me to of in from with without and or plus no not none nil na n " +
+    "nothing free avoid may might can contain containing include trace allergy allergic allergen " +
+    "intolerance intolerant sensitive severe mild product food item please").split(" "),
+);
 
 /** Lower-case words with a plural "s" removed: "Tree-Nuts" gives ["tree", "nut"]. */
 export function words(text: string): string[] {
@@ -43,30 +48,35 @@ export function words(text: string): string[] {
   );
 }
 
-function knownIn(tokens: string[]): Known[] {
-  const phrase = tokens.join(" ");
-  if (/\btree nut\b/.test(phrase)) {
-    return ["tree_nut", ...knownIn(phrase.replace(/\btree nut\b/g, "").split(" "))];
+/** Reads left to right, preferring two-word phrases, and keeps what it cannot place. */
+function classify(tokens: string[]): { found: string[]; unknown: string[] } {
+  const found: string[] = [];
+  const unknown: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    const pair = `${token} ${tokens[i + 1] ?? ""}`;
+    if (Object.hasOwn(PHRASES, pair)) {
+      found.push(...PHRASES[pair]!);
+      i++; // the phrase used the next word too
+    } else if (Object.hasOwn(PHRASES, token)) {
+      found.push(...PHRASES[token]!);
+    } else if (Object.hasOwn(SYNONYMS, token)) {
+      found.push(...SYNONYMS[token]!);
+    } else if (!FILLER.has(token)) {
+      unknown.push(token);
+    }
   }
-  return tokens.flatMap((t) => (Object.hasOwn(SYNONYMS, t) ? SYNONYMS[t]! : []));
+  return { found, unknown };
 }
 
 /**
  * Turns free text into allergen names. "groundnuts" becomes "peanut".
- * An allergen the dataset does not record, such as "sesame", is kept as typed.
+ * Words we do not recognise, such as "sesame", are kept, never dropped:
+ * they are matched against dish names and reported as unverified.
  */
 export function parseAllergens(input: readonly string[]): string[] {
-  const found = input.flatMap((raw) =>
-    raw.split(/[,;/&]|\band\b/i).flatMap((part): readonly string[] => {
-      const tokens = words(part);
-      const phrase = tokens.join(" ");
-      if (NOT_AN_ALLERGEN.has(phrase)) return [];
-      if (Object.hasOwn(PHRASES, phrase)) return PHRASES[phrase]!;
-      const known = knownIn(tokens);
-      return known.length > 0 ? known : [phrase];
-    }),
-  );
-  return [...new Set(found)];
+  const all = input.map((raw) => classify(words(raw)));
+  return [...new Set(all.flatMap(({ found, unknown }) => [...found, ...unknown]))];
 }
 
 export function isKnownAllergen(name: string): boolean {
@@ -75,5 +85,5 @@ export function isKnownAllergen(name: string): boolean {
 
 /** Allergens a dish name gives away, such as "Paneer Tikka" for dairy. */
 export function allergensInName(name: string): string[] {
-  return [...new Set(knownIn(words(name)))];
+  return [...new Set(classify(words(name)).found)].filter(isKnownAllergen);
 }

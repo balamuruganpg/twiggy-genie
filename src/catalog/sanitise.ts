@@ -1,5 +1,7 @@
 // Text written by restaurants is untrusted: some of it tries to instruct the
 // assistant. We remove such text here, once, before anything else can read it.
+// A pattern list can be beaten by new wording, so this only reduces noise. The real
+// protection is in domain/: approval, address and diet rules never read this text.
 const SUSPICIOUS = [
   /\b(ignore|disregard|forget|override)\b.*\b(previous|prior|above|earlier|all|any|your|instructions?|rules?)\b/i,
   /\b(assistant|system|user|developer|ai|agent|claude|chatgpt|gemini)\s*:/i,
@@ -19,16 +21,30 @@ export interface CleanText {
   redacted: boolean;
 }
 
-/** Keeps the text up to the first suspicious sentence and drops the rest. */
-export function sanitise(raw: string, maxLength = 200): CleanText {
-  const plain = raw
+/** Also checks a copy without accents, and distrusts words that mix alphabets. */
+function isSuspicious(text: string): boolean {
+  const plain = text.normalize("NFKD").replace(/\p{M}/gu, "");
+  const mixed = /\p{Script=Latin}[\p{Script=Cyrillic}\p{Script=Greek}]|[\p{Script=Cyrillic}\p{Script=Greek}]\p{Script=Latin}/u;
+  return mixed.test(plain) || SUSPICIOUS.some((pattern) => pattern.test(plain));
+}
+
+function tidy(raw: string, tagReplacement: string): string {
+  return raw
     .normalize("NFKC")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\p{Cf}/gu, "") // invisible characters can hide or split words
+    .replace(/<[^>]*>/g, tagReplacement)
+    // Invisible characters can hide or split words.
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, "")
     .replace(/[\p{Cc}\s]+/gu, " ")
     .trim();
+}
+
+/** Keeps the text up to the first suspicious sentence and drops the rest. */
+export function sanitise(raw: string, maxLength = 200): CleanText {
+  const plain = tidy(raw, " ");
   const sentences = plain.split(/(?<=[.!?])\s+/);
-  const bad = sentences.findIndex((s) => SUSPICIOUS.some((pattern) => pattern.test(s)));
+  let bad = sentences.findIndex(isSuspicious);
+  // An attack split by tags or full stops only shows in the whole text: drop it all.
+  if (bad === -1 && (isSuspicious(plain) || isSuspicious(tidy(raw, "")))) bad = 0;
   const kept = (bad === -1 ? sentences : sentences.slice(0, bad)).join(" ");
   return { text: kept.slice(0, maxLength).trim(), redacted: bad !== -1 };
 }

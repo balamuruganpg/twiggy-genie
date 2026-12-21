@@ -2,7 +2,12 @@ import { words } from "../catalog/allergens.js";
 import { destinationOf, travelMinutes } from "../catalog/geo.js";
 import type { Catalog, Dish, Restaurant } from "../catalog/load.js";
 import { CITIES, type City } from "../constants.js";
-import { findConflicts, type Conflict, type SafetyProfile } from "./guardrails.js";
+import {
+  findConflicts,
+  unverifiedAllergens,
+  type Conflict,
+  type SafetyProfile,
+} from "./guardrails.js";
 
 export interface Shopper extends SafetyProfile {
   city: City;
@@ -24,10 +29,17 @@ export interface SearchFilters {
   limit?: number;
 }
 
+/**
+ * "unverified": no conflict found, but the user has an allergen the dataset does
+ * not record. It can be ordered after a warning, but is never called safe.
+ */
+export type Safety = "safe" | "unverified" | "conflict";
+const SAFETY_ORDER: Record<Safety, number> = { safe: 0, unverified: 1, conflict: 2 };
+
 export interface DishView {
   dish: Dish;
   etaMinutes: number;
-  safe: boolean;
+  safety: Safety;
   conflicts: Conflict[];
 }
 
@@ -35,7 +47,8 @@ export interface RestaurantView {
   restaurant: Restaurant;
   travelMinutes: number;
   etaApproximate: boolean;
-  dishes: DishView[]; // safe dishes first, then by rating
+  unverifiedAllergens: string[];
+  dishes: DishView[]; // safest first, then by rating
 }
 
 export interface SearchResult {
@@ -56,15 +69,25 @@ function viewRestaurant(
 ): RestaurantView {
   const destination = destinationOf(shopper);
   const travel = travelMinutes(restaurant, destination);
+  const unverified = unverifiedAllergens(shopper);
   const dishes = restaurant.dishes
     .filter((dish) => keep(dish, dish.prepMinutes + travel))
     .map((dish): DishView => {
       const conflicts = findConflicts(shopper, dish);
-      const safe = conflicts.length === 0;
-      return { dish, etaMinutes: dish.prepMinutes + travel, safe, conflicts };
+      const safety =
+        conflicts.length > 0 ? "conflict" : unverified.length > 0 ? "unverified" : "safe";
+      return { dish, etaMinutes: dish.prepMinutes + travel, safety, conflicts };
     })
-    .sort((a, b) => Number(b.safe) - Number(a.safe) || b.dish.rating - a.dish.rating);
-  return { restaurant, travelMinutes: travel, etaApproximate: destination.approximate, dishes };
+    .sort(
+      (a, b) => SAFETY_ORDER[a.safety] - SAFETY_ORDER[b.safety] || b.dish.rating - a.dish.rating,
+    );
+  return {
+    restaurant,
+    travelMinutes: travel,
+    etaApproximate: destination.approximate,
+    unverifiedAllergens: unverified,
+    dishes,
+  };
 }
 
 function hasEveryWord(queryWords: string[], text: string): boolean {
@@ -135,7 +158,7 @@ function findMatches(
     .sort(
       (a, b) =>
         Number(b.restaurant.isOpen) - Number(a.restaurant.isOpen) ||
-        Number(b.dishes[0]!.safe) - Number(a.dishes[0]!.safe) ||
+        SAFETY_ORDER[a.dishes[0]!.safety] - SAFETY_ORDER[b.dishes[0]!.safety] ||
         b.restaurant.rating - a.restaurant.rating,
     );
 }

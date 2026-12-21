@@ -78,15 +78,15 @@ test("sample intent 1: spicy, veg, no peanuts, under Rs 300", () => {
   const { results } = searchRestaurants(catalog, me, { minSpice: 3, maxPricePaise: 30_000 });
   const first = results[0]!;
   expect(first.restaurant.isOpen).toBe(true);
-  expect(first.dishes[0]).toMatchObject({ safe: true, conflicts: [] });
+  expect(first.dishes[0]).toMatchObject({ safety: "safe", conflicts: [] });
 });
 
 test("safe dishes come before unsafe ones, which carry reasons", () => {
   const menu = getMenu(catalog, shopper({ diet: "jain" }), "R001")!;
-  const flags = menu.dishes.map((d) => d.safe);
+  const flags = menu.dishes.map((d) => d.safety === "safe");
   expect(flags).toEqual([...flags].sort((a, b) => Number(b) - Number(a)));
   expect(flags).toContain(true);
-  expect(menu.dishes.find((d) => !d.safe)!.conflicts.length).toBeGreaterThan(0);
+  expect(menu.dishes.find((d) => d.safety === "conflict")!.conflicts.length).toBeGreaterThan(0);
   expect(getMenu(catalog, shopper(), "R999")).toBeNull();
 });
 
@@ -116,4 +116,10 @@ test("does not mix words from the dish and the restaurant name", () => {
   const found = searchRestaurants(catalog, shopper({ city: "Delhi" }), { query: "chicken biryani" });
   expect(found.results).toEqual([]);
   expect(found.availableInCities).toEqual(["Mumbai", "Hyderabad", "Chennai"]);
+});
+
+test("never calls a dish safe when an allergen cannot be verified", () => {
+  const menu = getMenu(catalog, shopper({ allergens: ["sesame"] }), "R001")!;
+  expect(menu.unverifiedAllergens).toEqual(["sesame"]);
+  expect(new Set(menu.dishes.map((d) => d.safety))).toEqual(new Set(["unverified"]));
 });

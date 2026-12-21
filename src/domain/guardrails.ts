@@ -29,8 +29,7 @@ function contains(dish: Dish, allergen: string): boolean {
   if (dish.allergens.includes(allergen)) return true;
   if (isKnownAllergen(allergen)) return false;
   // The dataset does not record this one, so the dish name is all we have.
-  const nameWords = words(dish.name);
-  return words(allergen).some((w) => nameWords.includes(w));
+  return words(allergen).some((w) => dish.nameWords.includes(w));
 }
 
 /** Every reason this user must not have this dish. Empty means none was found. */

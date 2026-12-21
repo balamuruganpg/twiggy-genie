@@ -6,3 +6,4 @@
 | 21 Dec 2026 | Claude Code (Opus 5.5) | Wrote the scaffold, schema, migration, scrypt password hashing and demo seed | Pending review |
 | 21 Dec 2026 | Claude Code (Opus 5.5) | Checked history for secrets, created the public repo and pushed | Asked for the checks and approved the commands |
 | 21 Dec 2026 | Claude Code (Opus 5.5) | Wrote the catalog loader, text sanitiser, allergen matching, ETA, guardrails and search, with tests. Found and fixed its own search bug (see FAILURE_LOG.md) | Pending review |
+| 21 Dec 2026 | Claude Code (Opus 5.5) and its security review plugin | Reviewed the catalog commits; fixed gaps in allergen parsing, safety labels and text sanitising | Pending review |

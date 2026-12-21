@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { CITIES } from "../constants.js";
-import { allergensInName, parseAllergens } from "./allergens.js";
+import { allergensInName, parseAllergens, words } from "./allergens.js";
 import { sanitise } from "./sanitise.js";
 
 const restaurantRow = z.object({
@@ -35,6 +35,7 @@ export interface Dish {
   id: string;
   restaurantId: string;
   name: string;
+  nameWords: string[]; // from the original name; for allergen checks only, never shown
   vegType: "veg" | "egg" | "nonveg";
   jainFriendly: boolean;
   spiceLevel: number;
@@ -103,6 +104,7 @@ export function buildCatalog(rawRestaurants: unknown, rawDishes: unknown): Catal
       id: d.id,
       restaurantId: d.restaurant_id,
       name: cleanName(d.name, `Dish ${d.id}`),
+      nameWords: words(d.name),
       vegType: d.veg_type,
       jainFriendly: d.jain_friendly,
       spiceLevel: d.spice_level,
