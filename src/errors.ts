@@ -20,7 +20,8 @@ export type ErrorCode =
   | "CONFIRMATION_EXPIRED"
   | "CONFIRMATION_STALE"
   | "CONFIRMATION_USED"
-  | "CANCEL_NOT_ALLOWED";
+  | "CANCEL_NOT_ALLOWED"
+  | "GENIE_BUSY";
 
 /** A rule said no. `hint` tells the user or assistant what to do next. */
 export class DomainError extends Error {

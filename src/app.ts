@@ -1,7 +1,13 @@
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { Context } from "./domain/context.js";
+import { dailyBudget, type Budget } from "./genie/budget.js";
+import { createChats } from "./genie/chats.js";
+import { createGenie } from "./genie/genie.js";
+import type { ChatModel } from "./genie/model.js";
+import { genieRoutes } from "./genie/route.js";
 import { accountRoutes } from "./http/account.js";
 import { cleanForwardedFor } from "./http/client-address.js";
 import { handleErrors } from "./http/errors.js";
@@ -12,7 +18,18 @@ export interface AppOptions {
   secureCookies?: boolean;
   trustProxy?: string;
   logger?: FastifyServerOptions["logger"];
+  model?: ChatModel | null; // without one, Genie explains how to order without AI
+  budget?: Budget;
+  webRoot?: string; // folder of the built web page
 }
+
+// The page loads only its own files, so injected text could never run a script.
+const PAGE_HEADERS = {
+  "content-security-policy":
+    "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+};
 
 export async function buildApp(ctx: Context, options: AppOptions = {}) {
   const app = Fastify({
@@ -29,5 +46,26 @@ export async function buildApp(ctx: Context, options: AppOptions = {}) {
   accountRoutes(app, ctx, options.secureCookies ?? false);
   orderingRoutes(app, ctx);
   mcpRoutes(app, ctx);
+
+  const genie = createGenie({
+    ctx,
+    model: options.model ?? null,
+    budget: options.budget ?? dailyBudget(ctx.db, 1),
+    log: (entry) => app.log.info(entry),
+  });
+  genieRoutes(app, ctx, genie, createChats());
+
+  if (options.webRoot) {
+    await app.register(fastifyStatic, {
+      root: options.webRoot,
+      cacheControl: false,
+      setHeaders(reply, path) {
+        reply.headers(PAGE_HEADERS);
+        // Vite puts a content hash in the names under assets/, so those never change.
+        const fixed = /[\\/]assets[\\/]/.test(path);
+        reply.header("cache-control", fixed ? "public, max-age=31536000, immutable" : "no-cache");
+      },
+    });
+  }
   return app;
 }

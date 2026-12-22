@@ -8,7 +8,7 @@ import type { Tx } from "../domain/context.js";
  * A plain SHA-256 is right here, unlike for passwords: the token is 256 random
  * bits, so nobody can guess it, and the check runs on every request.
  */
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
+export const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export type TokenKind = (typeof authTokens.$inferSelect)["kind"];
 
