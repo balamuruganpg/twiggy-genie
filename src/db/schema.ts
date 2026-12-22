@@ -106,6 +106,8 @@ export const confirmations = pgTable(
     totalPaise: integer("total_paise").notNull(),
     // Why this order needs a second, explicit yes. Empty: no approval needed.
     approvalReasons: text("approval_reasons").array().notNull().default(sql`'{}'::text[]`),
+    // Set when place_order refuses and asks. An approval counts only after this.
+    approvalRequestedAt: timestamptz("approval_requested_at"),
     approvedAt: timestamptz("approved_at"),
     snapshot: jsonb("snapshot").notNull(), // exactly what the user was shown
     expiresAt: timestamptz("expires_at").notNull(),
@@ -125,6 +127,10 @@ export const confirmations = pgTable(
     check(
       "confirmations_approved_before_use",
       sql`${t.consumedAt} is null or cardinality(${t.approvalReasons}) = 0 or ${t.approvedAt} is not null`,
+    ),
+    check(
+      "confirmations_asked_before_approved",
+      sql`${t.approvedAt} is null or ${t.approvalRequestedAt} is not null`,
     ),
     index("confirmations_user_id_idx").on(t.userId),
     index("confirmations_cart_id_idx").on(t.cartId),

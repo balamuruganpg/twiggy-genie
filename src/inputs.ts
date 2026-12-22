@@ -47,7 +47,10 @@ export const placeOrderInput = z.object({
   approve_over_budget: z
     .boolean()
     .optional()
-    .describe("Only true after the user was told the total is over a limit and agreed to it"),
+    .describe(
+      "Only true after place_order answered OVER_BUDGET_NEEDS_APPROVAL and the user then agreed " +
+        "to that total. Refused if sent earlier",
+    ),
 });
 
 const paise = (value: number | undefined) =>

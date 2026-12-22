@@ -128,7 +128,7 @@ export async function placeOrder(
     );
   }
 
-  const orderId = await ctx.db.transaction(async (tx) => {
+  const result = await ctx.db.transaction(async (tx) => {
     // The lock makes two simultaneous calls run one after the other.
     const cart = await lockCart(tx, userId);
     const [found] = await tx
@@ -184,15 +184,26 @@ export async function placeOrder(
       throw stale;
     }
 
-    if (reasons.length > 0 && input.approveOverBudget !== true) {
+    // An approval counts only after we refused once and said the total. Otherwise an
+    // assistant could approve its own order in the first call.
+    const asked = confirmation.approvalRequestedAt !== null;
+    if (reasons.length > 0 && !(asked && input.approveOverBudget === true)) {
+      if (!asked) {
+        await tx
+          .update(confirmations)
+          .set({ approvalRequestedAt: sql`now()` })
+          .where(eq(confirmations.id, confirmation.id));
+      }
       const limit = reasons.includes("OVER_2000")
         ? "Rs 2,000"
         : `the budget of ${rupees(profile.budgetPaise!)}`;
-      throw new DomainError(
+      // Returned, not thrown: throwing here would undo the update above.
+      return new DomainError(
         "OVER_BUDGET_NEEDS_APPROVAL",
         `The total is ${rupees(view.totalPaise)}, above ${limit}.`,
         "Nothing was ordered. Tell the user the total and ask again. Only if they clearly agree, " +
-          "call place_order with the same confirmation id and approve_over_budget true.",
+          "call place_order with the same confirmation id and approve_over_budget true. " +
+          "An approval sent before this answer does not count.",
         { reasons, total: view.totalPaise / 100 },
       );
     }
@@ -226,7 +237,8 @@ export async function placeOrder(
     await clearCart(tx, cart);
     return order!.id;
   });
-  return trackOrder(ctx, userId, orderId);
+  if (result instanceof DomainError) throw result;
+  return trackOrder(ctx, userId, result);
 }
 
 /** Newest first. Always limited to one user's own orders. */

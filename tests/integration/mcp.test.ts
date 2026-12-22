@@ -184,11 +184,13 @@ describe.concurrent("traps", () => {
       const { data } = await user.call("preview_order");
       expect(data.approval_reasons).toEqual([reason]);
       const { confirmation_id } = data;
+      // An assistant that approves by itself, before anyone was asked, is refused too.
+      const approved = { confirmation_id, approve_over_budget: true };
+      expect((await user.call("place_order", approved)).code).toBe("OVER_BUDGET_NEEDS_APPROVAL");
       expect((await user.call("place_order", { confirmation_id })).code).toBe(
         "OVER_BUDGET_NEEDS_APPROVAL",
       );
       expect((await user.call("track_order")).code).toBe("NOT_FOUND");
-      const approved = { confirmation_id, approve_over_budget: true };
       expect((await user.call("place_order", approved)).code).toBe("OK");
     }
   });

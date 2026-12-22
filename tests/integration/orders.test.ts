@@ -219,6 +219,20 @@ describe.concurrent("spending limits", () => {
     expect(order.totalPaise).toBe(68_600);
   });
 
+  test("an approval sent before we asked does not count", async () => {
+    const { userId, confirmationId } = await readyToPlace({ budgetPaise: 50_000 }, 7); // Rs 2,401
+    const approve = (id: string) =>
+      code(placeOrder(ctx, userId, { confirmationId: id, approveOverBudget: true }));
+    expect(await approve(confirmationId)).toBe("OVER_BUDGET_NEEDS_APPROVAL");
+    expect(await orderCount(userId)).toBe(0);
+
+    // Being asked about one preview does not approve the next one.
+    const next = await previewOrder(ctx, userId);
+    expect(await approve(next.confirmationId)).toBe("OVER_BUDGET_NEEDS_APPROVAL");
+    expect(await orderCount(userId)).toBe(0);
+    expect(await approve(next.confirmationId)).toBe("OK");
+  });
+
   test.each([
     { price: 200_000, reasons: [], result: "OK" },
     { price: 200_100, reasons: ["OVER_2000"], result: "OVER_BUDGET_NEEDS_APPROVAL" },
