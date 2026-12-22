@@ -7,6 +7,11 @@ const envSchema = z.object({
   // Address of the host's proxy, such as "169.254.0.0/16" on Azure. Without it, everyone behind
   // the proxy shares one rate limit. Never trust all: clients could fake their address.
   TRUST_PROXY: z.string().min(1).optional(),
+  // Genie's AI. Without a key, chat is off and everything else works.
+  AI_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
+  AI_MODEL: z.string().min(1).default("claude-sonnet-5-6"),
+  AI_DAILY_CAP_USD: z.coerce.number().min(0).max(100).default(1),
+  ANTHROPIC_API_KEY: z.string().trim().optional(), // empty counts as not set
 });
 
 export type Config = z.infer<typeof envSchema>;

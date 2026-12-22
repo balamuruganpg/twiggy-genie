@@ -1,6 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -178,3 +180,9 @@ export const orderItems = pgTable(
     check("order_items_price_valid", sql`${t.unitPricePaise} >= 0`),
   ],
 );
+
+/** What Genie's AI cost per day in India. In the database, so a restart cannot reset the cap. */
+export const aiSpend = pgTable("ai_spend", {
+  day: date("day").primaryKey(),
+  microUsd: bigint("micro_usd", { mode: "number" }).notNull(), // millionths of a dollar
+});

@@ -1,0 +1,113 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { ModelUnavailable, type ChatModel, type ModelReply, type ModelRequest, type Step } from "../model.js";
+
+const MAX_OUTPUT_TOKENS = 5000; // includes thinking
+
+// Dollars per million tokens, which is also millionths of a dollar per token.
+interface Price { input: number; output: number; cacheRead: number; cacheWrite: number }
+const PRICES: Record<string, Price> = {
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+};
+
+type Message = Anthropic.Beta.Messages.BetaMessage;
+type MessageParam = Anthropic.Beta.Messages.BetaMessageParam;
+
+export function toMessages(history: Step[]): MessageParam[] {
+  return history.map((step): MessageParam => {
+    if (step.role === "user") return { role: "user", content: step.text };
+    if (step.role === "assistant") {
+      // Its own answers go back unchanged, because they hold signed thinking blocks.
+      return { role: "assistant", content: (step.raw as Message["content"]) ?? step.text };
+    }
+    return {
+      role: "user",
+      content: step.results.map((result) => ({
+        type: "tool_result",
+        tool_use_id: result.id,
+        content: result.content,
+        is_error: result.isError,
+      })),
+    };
+  });
+}
+
+/** Adds up every attempt: a declined one and the backup model's are both billed. */
+export function costOf(usage: Message["usage"], price: Price): number {
+  const attempts = usage.iterations?.length ? usage.iterations : [usage];
+  return attempts.reduce((sum, used) => {
+    const rate = ("model" in used && used.model && PRICES[used.model]) || price;
+    return (
+      sum +
+      used.input_tokens * rate.input +
+      used.output_tokens * rate.output +
+      (used.cache_read_input_tokens ?? 0) * rate.cacheRead +
+      (used.cache_creation_input_tokens ?? 0) * rate.cacheWrite
+    );
+  }, 0);
+}
+
+const STOPS: Record<string, ModelReply["stop"]> = {
+  end_turn: "done",
+  stop_sequence: "done",
+  tool_use: "tools",
+  refusal: "refused",
+}; // anything else, such as max_tokens, counts as cut off
+
+export function anthropicModel(apiKey: string, model: string): ChatModel {
+  const price = PRICES[model];
+  if (!price) {
+    // Without a price the daily cap could not work.
+    throw new Error(`AI_MODEL ${model} has no price. Known: ${Object.keys(PRICES).join(", ")}`);
+  }
+  const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
+
+  return {
+    name: model,
+    maxCostMicroUsd({ system, tools, history }) {
+      // Real text needs fewer tokens than one for every two bytes, so this guesses high.
+      const tokens = Buffer.byteLength(JSON.stringify([system, tools, history])) / 2;
+      return tokens * price.cacheWrite + MAX_OUTPUT_TOKENS * price.output;
+    },
+    async reply({ system, tools, history, onText, signal }: ModelRequest) {
+      const stream = client.beta.messages.stream(
+        {
+          model,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          output_config: { effort: "medium" },
+          cache_control: { type: "ephemeral" }, // repeats of the same start cost far less
+          // If the model declines a request, a backup model that Anthropic picks answers.
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          system,
+          tools: tools.map((tool) => ({
+            name: tool.name,
+            description: tool.description,
+            input_schema: tool.inputSchema as Anthropic.Beta.Messages.BetaTool.InputSchema,
+          })),
+          messages: toMessages(history),
+        },
+        { signal },
+      );
+      stream.on("text", onText);
+      const message = await stream.finalMessage().catch((error: unknown) => {
+        if (error instanceof Anthropic.APIError && error.status !== undefined) {
+          throw new ModelUnavailable(`${error.status} ${error.type ?? ""}`.trim());
+        }
+        throw error;
+      });
+      return {
+        text: message.content.map((block) => (block.type === "text" ? block.text : "")).join(""),
+        calls: message.content.flatMap((block) =>
+          block.type === "tool_use" ? [{ id: block.id, name: block.name, input: block.input }] : [],
+        ),
+        stop: STOPS[message.stop_reason ?? ""] ?? "cut_off",
+        costMicroUsd: costOf(message.usage, price),
+        raw: message.content,
+      };
+    },
+  };
+}
