@@ -28,11 +28,30 @@ const email = z
   .toLowerCase()
   .pipe(z.email().max(254));
 
+// "vegan" is not here: it is stricter than veg, so treating it as veg would be unsafe.
+const DIET_NAMES: Record<string, (typeof DIETS)[number]> = {
+  vegetarian: "veg",
+  pureveg: "veg",
+  nonvegetarian: "nonveg",
+  eggitarian: "eggetarian",
+};
+
+/** "Non-Veg" becomes "nonveg". Unknown names are left for the schema to refuse. */
+function readDiet(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const name = value.toLowerCase().replace(/[^a-z]/g, "");
+  return DIET_NAMES[name] ?? name;
+}
+
+// Accepts the documented format and close variants, so a test script never fails here.
 export const evalProfileInput = z.object({
-  diet,
-  allergens: allergens.default([]),
+  diet: z.preprocess(readDiet, diet),
+  allergens: z.preprocess((v) => (typeof v === "string" ? [v] : (v ?? [])), allergens),
   city,
-  budget: budget.optional(),
+  budget: z.preprocess(
+    (v) => (typeof v === "string" && /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v),
+    budget.optional(),
+  ),
 });
 
 const profileFields = {

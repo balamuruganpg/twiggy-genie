@@ -198,10 +198,25 @@ describe.concurrent("eval tokens", () => {
   test("budget and allergens are optional; bad values are refused", async () => {
     const minimal = await client().post("/api/eval/token", { diet: "veg", city: "Delhi" });
     expect(minimal.status).toBe(200);
-    for (const bad of [{ diet: "keto" }, { city: "Paris" }, { budget: -1 }, { allergens: "x" }]) {
+    const wrong = [
+      { diet: "keto" }, { diet: "vegan" }, { diet: null }, { city: "Paris" }, { city: undefined },
+      { budget: -1 }, { budget: "" }, { budget: "lots" }, { allergens: 5 }, { allergens: [5] },
+    ];
+    for (const bad of wrong) {
       const res = await client().post("/api/eval/token", { diet: "veg", city: "Delhi", ...bad });
       expect(res.status).toBe(400);
     }
+  });
+
+  test.each([
+    [{ diet: "Veg", allergens: null, budget: "500" }, { diet: "veg", allergens: [], budget: 500 }],
+    [{ diet: "non-veg", allergens: "peanuts, egg" }, { diet: "nonveg", allergens: ["peanut", "egg"] }],
+    [{ diet: "Vegetarian", budget: null }, { diet: "veg", budget: null }],
+    [{ diet: "JAIN" }, { diet: "jain", allergens: [], budget: null }],
+  ])("close variants of the format work: %j", async (sent, stored) => {
+    const res = await client().post("/api/eval/token", { city: "Delhi", ...sent });
+    expect(res.status).toBe(200);
+    expect((await client({ token: res.body.token }).get("/api/me")).body).toMatchObject(stored);
   });
 
   test("50 at once give 50 different users", async () => {
