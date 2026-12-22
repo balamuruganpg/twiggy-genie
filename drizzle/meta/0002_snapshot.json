@@ -368,10 +368,6 @@
         "confirmations_approved_before_use": {
           "name": "confirmations_approved_before_use",
           "value": "\"confirmations\".\"consumed_at\" is null or cardinality(\"confirmations\".\"approval_reasons\") = 0 or \"confirmations\".\"approved_at\" is not null"
-        },
-        "confirmations_asked_before_approved": {
-          "name": "confirmations_asked_before_approved",
-          "value": "\"confirmations\".\"approved_at\" is null or \"confirmations\".\"approval_requested_at\" is not null"
         }
       },
       "isRLSEnabled": false

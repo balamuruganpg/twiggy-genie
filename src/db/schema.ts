@@ -128,10 +128,6 @@ export const confirmations = pgTable(
       "confirmations_approved_before_use",
       sql`${t.consumedAt} is null or cardinality(${t.approvalReasons}) = 0 or ${t.approvedAt} is not null`,
     ),
-    check(
-      "confirmations_asked_before_approved",
-      sql`${t.approvedAt} is null or ${t.approvalRequestedAt} is not null`,
-    ),
     index("confirmations_user_id_idx").on(t.userId),
     index("confirmations_cart_id_idx").on(t.cartId),
   ],

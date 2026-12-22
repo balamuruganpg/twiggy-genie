@@ -7,7 +7,8 @@ Real failures found while building, and what changed.
 - **Found by:** reviewing the repo as a strict judge and calling the tools the way a careless assistant would.
 - **What happened:** with a budget of Rs 500, the very first `place_order` call sent `approve_over_budget: true` and the order went through. Nobody had been asked.
 - **Cause:** the code checked that an approval was present, not that anyone had asked for one. The existing test only tried the polite order: refused first, then approved.
-- **Fix:** `place_order` saves the time it refused on the confirmation, and an approval counts only after that. A database check enforces the same rule.
+- **Fix:** `place_order` saves the time it refused on the confirmation, and an approval counts only after that.
+- **Second catch:** the first version of the migration also added a database check. Running the old version's tests against the migrated test database showed that it would break the live site during the deploy, and after a rollback. The migration now only adds one empty column.
 - **What it cannot do:** an assistant that reads the refusal and approves without asking still gets through, because the server cannot see the conversation. Genie must therefore wait for the user's yes in its own code.
 - **Regression tests:** "an approval sent before we asked does not count" in `tests/integration/orders.test.ts`, and the spending-limit trap in `tests/integration/mcp.test.ts`.
 

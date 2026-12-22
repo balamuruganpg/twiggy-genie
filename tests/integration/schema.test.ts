@@ -61,7 +61,5 @@ test("the database refuses an unapproved order above Rs 2,000", async () => {
   expect(await add({ totalPaise: 200_000, consumedAt: now })).toBe("accepted");
   expect(await add({ totalPaise: 200_001 })).toBe("confirmations_over_2000_flagged");
   expect(await add({ ...over, consumedAt: now })).toBe("confirmations_approved_before_use");
-  const approved = { ...over, approvedAt: now, consumedAt: now };
-  expect(await add(approved)).toBe("confirmations_asked_before_approved");
-  expect(await add({ ...approved, approvalRequestedAt: now })).toBe("accepted");
+  expect(await add({ ...over, approvedAt: now, consumedAt: now })).toBe("accepted");
 });
