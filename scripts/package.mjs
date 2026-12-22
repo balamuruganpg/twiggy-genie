@@ -1,9 +1,11 @@
 // Builds the zip we deploy: npm run package
 // Everything goes into one JavaScript file. Azure stalled for 10 minutes on the
-// thousands of small files in node_modules; this package has seven files.
+// thousands of small files in node_modules; this package has only a few.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { build } from "esbuild";
+import { build as buildPage } from "vite";
 
 const out = "dist/package"; // git ignores dist/ and every zip
 rmSync(out, { recursive: true, force: true });
@@ -26,6 +28,13 @@ const __filename = import.meta.filename;
 const __dirname = import.meta.dirname;`,
   },
   logLevel: "warning",
+});
+
+// The web page. The server looks for it in dist/web.
+await buildPage({
+  configFile: "web/vite.config.ts",
+  build: { outDir: resolve(out, "dist/web") },
+  logLevel: "warn",
 });
 
 writeFileSync(`${out}/dist/server.js`, 'import "./bundle/server.js";\n'); // the host's start file
