@@ -100,9 +100,33 @@ test.each([
   [["peanuts with sesame"], ["peanut", "sesame"]],
   [["milk + mustard\negg"], ["dairy", "egg", "mustard"]],
   [["I am allergic to tree nuts or soy"], ["tree_nut", "soy"]],
+  [["shell fish"], ["shellfish"]],
+  [["Shell-fish allergy"], ["shellfish"]],
+  [["treenut"], ["tree_nut"]],
+  [["treenuts"], ["tree_nut"]],
+  [["dry fruits"], ["tree_nut"]],
+  [["dryfruit"], ["tree_nut"]],
+  [["molluscs"], ["shellfish"]],
+  [["soyabean", "soya beans"], ["soy"]],
+  [["chenna", "malai"], ["dairy"]],
+  [["मूंगफली"], ["peanut"]],
+  [["मूँगफली और दूध"], ["peanut", "dairy"]],
+  [["अंडे, गेहूं, झींगा"], ["egg", "gluten", "shellfish"]],
+  [["केकड़ा"], ["shellfish"]],
+  [["काजू", "सोया"], ["tree_nut", "soy"]],
   [["none", ""], []],
 ])("parses allergens %j as %j", (input, expected) => {
   expect(parseAllergens(input).sort()).toEqual([...expected].sort()); // order has no meaning
+});
+
+test.each([
+  ["shell fish", "shellfish"], ["treenuts", "tree_nut"], ["dry fruits", "tree_nut"],
+  ["soyabean", "soy"], ["molluscs", "shellfish"], ["मूंगफली", "peanut"], ["दूध", "dairy"],
+])("%s blocks every dish that lists %s", (said, allergen) => {
+  const profile = { diet: "nonveg" as const, allergens: parseAllergens([said]) };
+  const affected = [...catalog.dishes.values()].filter((d) => d.allergens.includes(allergen));
+  expect(affected.length).toBeGreaterThan(100);
+  expect(affected.filter((d) => findConflicts(profile, d).length === 0)).toEqual([]);
 });
 
 test("travel time matches a hand calculation", () => {

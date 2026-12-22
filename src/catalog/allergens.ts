@@ -4,42 +4,63 @@ export const KNOWN_ALLERGENS = [
 ] as const;
 type Known = (typeof KNOWN_ALLERGENS)[number];
 
-// Every key is lower case and singular, which is how `words` returns text.
-const SYNONYMS: Record<string, readonly Known[]> = {
+/** Stores each key the way `words` returns text, so Hindi spellings match as well. */
+function byWords<T extends string>(table: Record<string, readonly T[]>) {
+  return Object.fromEntries(Object.entries(table).map(([key, value]) => [words(key).join(" "), value]));
+}
+
+const SYNONYMS = byWords<Known>({
   gluten: ["gluten"], wheat: ["gluten"], maida: ["gluten"], atta: ["gluten"],
   rava: ["gluten"], sooji: ["gluten"], suji: ["gluten"], semolina: ["gluten"],
   barley: ["gluten"], rye: ["gluten"], celiac: ["gluten"], coeliac: ["gluten"],
+  गेहूं: ["gluten"], गेहूँ: ["gluten"], मैदा: ["gluten"], आटा: ["gluten"], सूजी: ["gluten"],
   dairy: ["dairy"], milk: ["dairy"], lactose: ["dairy"], paneer: ["dairy"],
   ghee: ["dairy"], butter: ["dairy"], cheese: ["dairy"], cream: ["dairy"],
   curd: ["dairy"], dahi: ["dairy"], yogurt: ["dairy"], yoghurt: ["dairy"],
   khoya: ["dairy"], mawa: ["dairy"], casein: ["dairy"], whey: ["dairy"],
+  khoa: ["dairy"], malai: ["dairy"], chenna: ["dairy"], chhena: ["dairy"], doodh: ["dairy"],
+  makhan: ["dairy"], buttermilk: ["dairy"], lassi: ["dairy"], raita: ["dairy"],
+  दूध: ["dairy"], पनीर: ["dairy"], घी: ["dairy"], दही: ["dairy"], मक्खन: ["dairy"], मलाई: ["dairy"],
   peanut: ["peanut"], groundnut: ["peanut"], moongphali: ["peanut"], mungfali: ["peanut"],
+  moongfali: ["peanut"], mungphali: ["peanut"], मूंगफली: ["peanut"], मूँगफली: ["peanut"],
   cashew: ["tree_nut"], kaju: ["tree_nut"], almond: ["tree_nut"], badam: ["tree_nut"],
   pista: ["tree_nut"], pistachio: ["tree_nut"], walnut: ["tree_nut"], akhrot: ["tree_nut"],
   hazelnut: ["tree_nut"], pecan: ["tree_nut"], macadamia: ["tree_nut"],
+  treenut: ["tree_nut"], cashewnut: ["tree_nut"], dryfruit: ["tree_nut"], mewa: ["tree_nut"],
+  काजू: ["tree_nut"], बादाम: ["tree_nut"], पिस्ता: ["tree_nut"], अखरोट: ["tree_nut"], मेवा: ["tree_nut"], मेवे: ["tree_nut"],
   // Just "nuts" is ambiguous, so it covers both kinds.
   nut: ["peanut", "tree_nut"],
   soy: ["soy"], soya: ["soy"], soybean: ["soy"], tofu: ["soy"],
+  soyabean: ["soy"], सोया: ["soy"], सोयाबीन: ["soy"],
   egg: ["egg"], anda: ["egg"], mayonnaise: ["egg"], mayo: ["egg"],
+  अंडा: ["egg"], अंडे: ["egg"], अण्डा: ["egg"], अण्डे: ["egg"],
   shellfish: ["shellfish"], crustacean: ["shellfish"], prawn: ["shellfish"],
   shrimp: ["shellfish"], crab: ["shellfish"], lobster: ["shellfish"], jhinga: ["shellfish"],
-};
+  mollusc: ["shellfish"], mollusk: ["shellfish"], oyster: ["shellfish"], mussel: ["shellfish"],
+  clam: ["shellfish"], squid: ["shellfish"], scallop: ["shellfish"],
+  झींगा: ["shellfish"], झींगे: ["shellfish"], केकड़ा: ["shellfish"],
+});
 
 // Two-word phrases, and words that also cover something the dataset does not record.
 // Never add a phrase that hides an allergen its words would give. "Peanut butter" is
 // deliberately absent: it counts as peanut and dairy, because "peanuts - butter" is a list.
-const PHRASES: Record<string, readonly string[]> = {
+const PHRASES = byWords<string>({
   "tree nut": ["tree_nut"],
+  "dry fruit": ["tree_nut"],
+  "dried fruit": ["tree_nut"],
   "ground nut": ["peanut"],
+  "soy bean": ["soy"],
+  "soya bean": ["soy"],
+  "shell fish": ["shellfish"],
   "sea food": ["shellfish", "fish"],
   seafood: ["shellfish", "fish"],
-};
+});
 
 // Words people wrap around an allergen. Any other unknown word is kept.
 const FILLER = new Set(
   ("a an any the i im am is are my me to of in from with without and or plus no not none nil na n " +
     "nothing free avoid may might can contain containing include trace allergy allergic allergen " +
-    "intolerance intolerant sensitive severe mild product food item please").split(" "),
+    "intolerance intolerant sensitive severe mild product food item please और या से एलर्जी").split(" "),
 );
 
 /** Lower-case words with a plural "s" removed: "Tree-Nuts" gives ["tree", "nut"]. */
