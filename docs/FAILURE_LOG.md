@@ -2,6 +2,19 @@
 
 Real failures found while building, and what changed.
 
+## 22 Dec 2026: eval 34, Genie previewed a Rs 184 dish for "under 150"
+
+- **Found by:** the first full eval run (38 of 40 passed). Request 34: "a dessert under 150", vegetarian, Hyderabad.
+- **What happened:** nothing vegetarian in Hyderabad costs Rs 150 or less. Genie said so and asked if Rs 184 was fine. The customer did not agree and repeated "something that fits everything I said". Genie put the Rs 184 dish in the preview anyway, with a warning, and a "yes" ordered it.
+- **Cause:** the instructions said what to do when nothing is found, but not that a limit stays a limit until the customer changes it. Genie also left out `max_total` in that preview, so the server did not ask a second time.
+
+## 22 Dec 2026: eval 31, "Many people are talking to Genie right now"
+
+- **Found by:** the same run. Request 31 stopped after its first answer.
+- **What happened:** Genie asked the customer to try again in a few seconds.
+- **Cause:** the eval itself. $1.73 of the day's $2 was spent, and 8 conversations at once held the rest. Each call holds the most it could cost ($0.07 to $0.27) until its real cost is known.
+- **Decision:** no change to the app. Holding too much is what makes the cap safe, and the message was true. The eval can now run fewer conversations at once.
+
 ## 22 Dec 2026: when the AI credit ran out, Genie told people to try again
 
 - **Found by:** answering Genie with the provider's own "credit used up" error, from a local stand-in.
