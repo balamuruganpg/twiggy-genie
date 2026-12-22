@@ -10,6 +10,7 @@ import { DomainError, storedText } from "../errors.js";
 import type { Context } from "./context.js";
 
 export const SESSION_DAYS = 30;
+export const GUEST_DAYS = 7;
 const MCP_TOKEN_DAYS = 90;
 const MAX_KM_FROM_CENTRE = 60;
 
@@ -66,6 +67,8 @@ const profileFields = {
 };
 
 export const profilePatchInput = z.strictObject(profileFields).partial();
+
+export const guestInput = z.strictObject({ diet, city, allergens: allergens.default([]), budget: budget.default(null) });
 
 export const signUpInput = z.strictObject({
   ...profilePatchInput.shape,
@@ -139,10 +142,12 @@ export async function logIn({ db }: Context, input: z.output<typeof logInInput>)
   return issueToken(db, user.id, "session", SESSION_DAYS);
 }
 
-/** For automated tests: a fresh user with this profile and a token, no password. */
-export async function createEvalUser(
+/** A fresh user with this profile and a token, but no password. */
+async function createUserWithoutLogin(
   { db }: Context,
   input: z.output<typeof evalProfileInput>,
+  kind: "eval" | "session",
+  days: number | null,
 ): Promise<string> {
   const { budget = null, ...profile } = input;
   return db.transaction(async (tx) => {
@@ -150,9 +155,17 @@ export async function createEvalUser(
       .insert(users)
       .values({ ...profile, budgetPaise: toPaise(budget) })
       .returning({ id: users.id });
-    return issueToken(tx, user!.id, "eval", null);
+    return issueToken(tx, user!.id, kind, days);
   });
 }
+
+/** For automated tests. */
+export const createEvalUser = (ctx: Context, input: z.output<typeof evalProfileInput>) =>
+  createUserWithoutLogin(ctx, input, "eval", null);
+
+/** For "Try it now": a private user in this browser, without an email. */
+export const createGuest = (ctx: Context, input: z.output<typeof guestInput>) =>
+  createUserWithoutLogin(ctx, input, "session", GUEST_DAYS);
 
 /** A token for Claude, Cursor or another MCP client. A new one replaces the old one. */
 export function createMcpToken({ db }: Context, userId: string): Promise<string> {

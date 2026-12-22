@@ -4,9 +4,12 @@ import { revokeMcpTokens, revokeToken } from "../auth/tokens.js";
 import type { Context } from "../domain/context.js";
 import {
   createEvalUser,
+  createGuest,
   createMcpToken,
   evalProfileInput,
   getAccount,
+  GUEST_DAYS,
+  guestInput,
   logIn,
   logInInput,
   profilePatchInput,
@@ -15,17 +18,17 @@ import {
   signUpInput,
   updateAccount,
 } from "../domain/users.js";
-import { parse } from "../errors.js";
+import { DomainError, parse } from "../errors.js";
 import { presentAccount } from "../present.js";
 
-
+const GUESTS_PER_HOUR = 100;
 const perMinute = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
 
 export function accountRoutes(app: FastifyInstance, ctx: Context, secureCookies: boolean): void {
   const cookie = { path: "/", httpOnly: true, sameSite: "lax", secure: secureCookies } as const;
-  const startSession = (reply: FastifyReply, token: string) =>
+  const startSession = (reply: FastifyReply, token: string, days = SESSION_DAYS) =>
     reply
-      .setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: SESSION_DAYS * 86_400 })
+      .setCookie(SESSION_COOKIE, token, { ...cookie, maxAge: days * 86_400 })
       .send({ ok: true });
 
   app.post("/api/auth/signup", perMinute(10), async (request, reply) => {
@@ -36,6 +39,26 @@ export function accountRoutes(app: FastifyInstance, ctx: Context, secureCookies:
   app.post("/api/auth/login", perMinute(10), async (request, reply) =>
     startSession(reply, await logIn(ctx, parse(logInInput, request.body))),
   );
+
+  // Two limits: one per visitor, and one for everybody, because one person can use many addresses.
+  const allGuests = app.createRateLimit({
+    max: GUESTS_PER_HOUR,
+    timeWindow: "1 hour",
+    keyGenerator: () => "all guests",
+  });
+  const perVisitor = { config: { rateLimit: { max: 5, timeWindow: "10 minutes" } } };
+  app.post("/api/auth/guest", perVisitor, async (request, reply) => {
+    const profile = parse(guestInput, request.body);
+    const limit = await allGuests(request);
+    if (!limit.isAllowed && limit.isExceeded) {
+      throw new DomainError(
+        "RATE_LIMITED",
+        "Too many people are trying Twiggy right now.",
+        "Sign up with an email instead, or try again in an hour.",
+      );
+    }
+    return startSession(reply.code(201), await createGuest(ctx, profile), GUEST_DAYS);
+  });
 
   app.post("/api/auth/logout", async (request, reply) => {
     const token = requestToken(request);
