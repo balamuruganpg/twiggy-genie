@@ -180,6 +180,16 @@ describe.concurrent("accounts", () => {
     expect(attempts[10]!.body.error.code).toBe("RATE_LIMITED");
     expect((await client().post("/api/auth/login", {})).status).toBe(400); // others are fine
   });
+
+  test("a new port or a faked address does not give a new limit", async () => {
+    const attempts = [];
+    for (let i = 0; i < 11; i++) {
+      // The proxy adds the real address last; anything before it came from the visitor.
+      const visitor = client({}, `8.8.8.${i}, 10.9.9.9:${50_000 + i}`);
+      attempts.push((await visitor.post("/api/auth/login", {})).status);
+    }
+    expect(attempts).toEqual([...Array(10).fill(400), 429]);
+  });
 });
 
 describe.concurrent("eval tokens", () => {

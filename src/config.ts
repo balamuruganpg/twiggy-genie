@@ -4,7 +4,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "is required (see .env.example)"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  // Address of the host's proxy, such as "10.0.0.0/8". Without it, everyone behind
+  // Address of the host's proxy, such as "169.254.0.0/16" on Azure. Without it, everyone behind
   // the proxy shares one rate limit. Never trust all: clients could fake their address.
   TRUST_PROXY: z.string().min(1).optional(),
 });
