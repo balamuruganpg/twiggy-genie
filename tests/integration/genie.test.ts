@@ -26,7 +26,8 @@ const model: ChatModel = {
     if (line instanceof Error) throw line;
     const reply = typeof line === "function" ? line(request) : line;
     if (reply.text) request.onText(reply.text);
-    return { text: "", calls: [], costMicroUsd: 10, raw: undefined, stop: reply.calls ? "tools" : "done", ...reply };
+    const tokens = { input: 100, cached: 60, output: 5 };
+    return { text: "", calls: [], costMicroUsd: 10, tokens, raw: undefined, stop: reply.calls ? "tools" : "done", ...reply };
   },
 };
 let id = 0;
@@ -233,7 +234,9 @@ describe("the turn", () => {
     const r = await u.say("add it", { text: "Adding it.", ...calls(add()) }, { text: "Done." });
     expect(r.events.map((e) => e.type)).toEqual(["status", "text", "item", "item", "cart", "status", "text", "item", "done"].flatMap((t, i) => (i === 0 ? ["item", t] : [t])));
     expect(r.items[2]).toMatchObject({ type: "tool", ok: true, label: expect.stringMatching(/^Added 1 × /) });
-    expect(r.done).toMatchObject({ stats: { ai_calls: 2, tool_calls: 1, cost_usd: 0.00002 } });
+    expect(r.done).toMatchObject({
+      stats: { ai_calls: 2, tool_calls: 1, cost_usd: 0.00002, input_tokens: 200, cached_tokens: 120, output_tokens: 10 },
+    });
     expect(await u.get("/api/genie")).toMatchObject({ busy: false, items: r.items });
   });
 
@@ -242,6 +245,24 @@ describe("the turn", () => {
     await u.setCart("D0001", 4);
     await u.say("what do I have", { text: "Four." });
     expect(requests[0]!.history[0]).toMatchObject({ text: expect.stringMatching(/Cart: 4 x .+\[D0001\]/) });
+  });
+
+  test("the AI's reason is shown with the preview, once", async () => {
+    const u = await newUser();
+    const withNote = call("preview_order", { note: "The best rated one nearby." });
+    const shown = await u.say("surprise me", calls(add(), withNote));
+    expect(types(shown)).toEqual(["user", "tool", "tool", "assistant", "preview"]);
+    expect(shown.items[3]).toMatchObject({ text: "The best rated one nearby." });
+    const twice = await u.say("again", { text: "Here you go.", ...calls(withNote) });
+    expect(types(twice)).toEqual(["user", "assistant", "tool", "preview"]);
+  });
+
+  test("the AI is told which cuisines the city really has", async () => {
+    const u = await newUser();
+    await u.say("hi", { text: "Hello." });
+    const [first] = requests[0]!.history;
+    expect(first).toMatchObject({ text: expect.stringMatching(/Cuisines open in Bengaluru: Chinese, Desserts/) });
+    expect(first).not.toMatchObject({ text: expect.stringContaining("Biryani") });
   });
 
   test("history is only ever added to, and every call has a result", async () => {
@@ -308,13 +329,39 @@ describe("the daily cap", () => {
   afterAll(() => db.delete(aiSpend).where(sql`${aiSpend.day} < date '2020-01-01'`));
 
   test("calls at the same moment cannot pass it together, and unused money comes back", async () => {
-    const cap = dailyBudget(db, 0.00001, day(offset)); // 10 millionths
-    const held = await Promise.all(Array.from({ length: 6 }, () => cap.reserve(4)));
-    expect(held.filter(Boolean)).toHaveLength(2);
-    await held.find(Boolean)!.settle(1);
-    expect(await cap.reserve(4)).not.toBeNull();
-    expect(await cap.reserve(4)).toBeNull();
-    expect(await dailyBudget(db, 0.00001, day(offset + 1)).reserve(4)).not.toBeNull();
+    const cap = dailyBudget(db, 0.00001, day(offset), 0); // 10 millionths, and no waiting
+    const answers = await Promise.all(Array.from({ length: 6 }, () => cap.reserve(4)));
+    const held = answers.filter((a) => typeof a !== "string");
+    expect(held).toHaveLength(2);
+    expect(answers.filter((a) => a === "busy")).toHaveLength(4); // not "used up": the money may come back
+    await held[0]!.settle(1);
+    expect(await cap.reserve(4)).toBeTypeOf("object"); // 1 + 4 + 4
+    await held[1]!.settle(4);
+    expect(await dailyBudget(db, 0.00001, day(offset + 1), 0).reserve(4)).toBeTypeOf("object");
+  });
+
+  test("a call waits for money that others only hold, and stops at once when it is really used", async () => {
+    const cap = dailyBudget(db, 0.00001, day(offset + 3), 10_000);
+    const first = await cap.reserve(8);
+    if (typeof first === "string") throw new Error(first);
+    let answered = false;
+    const second = cap.reserve(8).finally(() => (answered = true));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(answered).toBe(false);
+    await first.settle(1);
+    const got = await second;
+    expect(got).toBeTypeOf("object");
+    if (typeof got !== "string") await got.settle(8); // 9 of 10 are really spent now
+    const started = Date.now();
+    expect(await cap.reserve(4)).toBe("used_up");
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  test("when it is only busy, the chat asks to try again and does not say it is paused", async () => {
+    const u = await newUser();
+    budget = { reserve: async () => "busy" };
+    const last = (await u.say("biryani", { text: "never sent" })).items.at(-1);
+    expect(last).toMatchObject({ type: "notice", reason: "info", text: expect.stringContaining("few seconds") });
   });
 
   test("when it is used up: a clear message, no AI call, and ordering by hand and MCP still work", async () => {

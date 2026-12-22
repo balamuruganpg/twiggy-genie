@@ -9,6 +9,9 @@ const IDEAS = [
   "Mujhe kuch teekha khana hai",
 ];
 
+/** The page shows plain text, so bold markers from the AI are removed. */
+const plain = (text: string) => text.replaceAll("**", "");
+
 export function Chat({ genie, account }: { genie: Genie; account: Account }) {
   const [text, setText] = useState("");
   const end = useRef<HTMLDivElement>(null);
@@ -38,7 +41,7 @@ export function Chat({ genie, account }: { genie: Genie; account: Account }) {
         {items.map((item, index) => (
           <ChatItem key={index} item={item} isLast={index === items.length - 1} genie={genie} onAnswer={send} />
         ))}
-        {draft && <p className="bubble assistant">{draft}</p>}
+        {draft && <p className="bubble assistant">{plain(draft)}</p>}
         {busy && !draft && <p className="status"><i /><i /><i /> {status || "Working"}</p>}
         <div ref={end} />
       </div>
@@ -75,8 +78,9 @@ function ChatItem({ item, isLast, genie, onAnswer }: {
 
   switch (item.type) {
     case "user":
+      return <p className="bubble user">{item.text}</p>;
     case "assistant":
-      return <p className={`bubble ${item.type}`}>{item.text}</p>;
+      return <p className="bubble assistant">{plain(item.text)}</p>;
     case "tool":
       return (
         <details className={item.ok ? "tool" : "tool failed"}>

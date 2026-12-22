@@ -142,7 +142,7 @@ App settings:
 | M2 Commerce API and order-status simulator | Done |
 | M3 MCP server | Done |
 | Hosting | Live |
-| M4 Genie agent and web page | Built; tested with a scripted AI, not yet with the real one |
+| M4 Genie agent and web page | Done; checked in six real conversations with Claude Sonnet 5.6 |
 | M6 Evals | Not started |
 
 ## AI usage

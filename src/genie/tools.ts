@@ -21,6 +21,15 @@ export const limitsInput = z.strictObject({
   allergens: z.array(z.string().max(100)).max(20).default([]).describe("Such as ['peanut']"),
 }).refine(({ diet, allergens }) => diet || allergens.length > 0, "give a diet or an allergen");
 
+/** The turn ends with the preview, so the AI's reason has to travel with it. */
+export const previewForAi = previewTool.input.extend({
+  note: z
+    .string()
+    .max(300)
+    .optional()
+    .describe("One short sentence to show with the preview: why this dish, or what you assumed"),
+});
+
 const schemaOf = (input: z.ZodType) => {
   const { $schema: _, ...schema } = z.toJSONSchema(input, { io: "input" });
   return schema;
@@ -42,7 +51,7 @@ export const modelTools: ModelTool[] = [
           ? "Ask the user to confirm cancelling an order, when they want that. This ends your turn. " +
             "The server cancels it after their yes. Possible only until cooking starts."
           : tool.description,
-    inputSchema: schemaOf(tool.input),
+    inputSchema: schemaOf(tool === previewTool ? previewForAi : tool.input),
   })),
   {
     name: "ask_user",

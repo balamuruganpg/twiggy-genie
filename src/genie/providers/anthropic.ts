@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ModelUnavailable, type ChatModel, type ModelReply, type ModelRequest, type Step } from "../model.js";
 
-const MAX_OUTPUT_TOKENS = 5000; // includes thinking
+const MAX_OUTPUT_TOKENS = 2500; // includes thinking; real answers use a few hundred
 
 // Dollars per million tokens, which is also millionths of a dollar per token.
 interface Price { input: number; output: number; cacheRead: number; cacheWrite: number }
@@ -90,10 +90,11 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
           model,
           max_tokens: MAX_OUTPUT_TOKENS,
           output_config: { effort: "medium" },
-          cache_control: { type: "ephemeral" }, // repeats of the same start cost far less
+          cache_control: { type: "ephemeral" }, // this chat so far: its next call rereads it cheaply
           // If the model declines a request, a backup model that Anthropic picks answers.
           ...(backup && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
-          system,
+          // Tools and instructions are the same in every chat, so new chats reuse them as well.
+          system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
           tools: tools.map((tool) => ({
             name: tool.name,
             description: tool.description,
@@ -117,6 +118,14 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
         ),
         stop: STOPS[message.stop_reason ?? ""] ?? "cut_off",
         costMicroUsd: costOf(message.usage, price, backup),
+        tokens: {
+          input:
+            message.usage.input_tokens +
+            (message.usage.cache_read_input_tokens ?? 0) +
+            (message.usage.cache_creation_input_tokens ?? 0),
+          cached: message.usage.cache_read_input_tokens ?? 0,
+          output: message.usage.output_tokens,
+        },
         raw: message.content,
       };
     },

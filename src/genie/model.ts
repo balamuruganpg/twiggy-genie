@@ -36,6 +36,8 @@ export interface ModelReply {
   /** tools: run the calls. cut_off: too long, so do not trust the calls. */
   stop: "done" | "tools" | "cut_off" | "refused";
   costMicroUsd: number;
+  /** `cached` is the part of `input` that was read from the provider's cache. */
+  tokens: { input: number; cached: number; output: number };
   raw: unknown;
 }
 

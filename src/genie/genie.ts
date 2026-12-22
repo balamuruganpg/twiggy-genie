@@ -11,7 +11,7 @@ import type { Budget } from "./budget.js";
 import type { Cart, Chat, Item } from "./chats.js";
 import { ModelUnavailable, type ChatModel, type ToolCall } from "./model.js";
 import { SYSTEM_PROMPT } from "./prompt.js";
-import { askInput, callable, cancelTool, describeCall, limitsInput, modelTools, placeTool, previewTool } from "./tools.js";
+import { askInput, callable, cancelTool, describeCall, limitsInput, modelTools, placeTool, previewForAi, previewTool } from "./tools.js";
 import { readAnswer } from "./yes.js";
 
 const MAX_AI_CALLS = 8;
@@ -30,6 +30,9 @@ export interface Stats {
   ai_calls: number;
   tool_calls: number;
   cost_usd: number;
+  input_tokens: number;
+  cached_tokens: number; // the part of the input that was read from the cache
+  output_tokens: number;
   ms: number;
 }
 
@@ -71,6 +74,9 @@ interface Turn {
 const PAUSED =
   "Genie's AI has used its budget for today and is paused until midnight, India time. " +
   "You can still order: open Browse, add dishes to your cart, then choose Review order.";
+const BUSY =
+  "Many people are talking to Genie right now. Please send that again in a few seconds. " +
+  "Your cart is saved, and Browse works as usual.";
 const USED_SHARE =
   "You have used your share of Genie's AI for today, so there is some left for others. " +
   "You can still order: open Browse, add dishes to your cart, then choose Review order.";
@@ -95,9 +101,10 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
     return result;
   }
 
-  async function preview(turn: Turn, input: unknown): Promise<ToolResult> {
+  async function preview(turn: Turn, input: unknown, note = ""): Promise<ToolResult> {
     const result = await useTool(turn, previewTool, input);
     if (!result.ok) return result;
+    if (note) turn.add({ type: "assistant", text: note });
     const shown = result.data as unknown as ReturnType<typeof presentPreview>;
     turn.chat.pending = {
       type: "order",
@@ -189,7 +196,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
   }
 
   /** Runs one call from the AI and says what to tell it. */
-  async function runCall(turn: Turn, call: ToolCall, mayAsk: boolean) {
+  async function runCall(turn: Turn, call: ToolCall, mayAsk: boolean, alreadySpoke: boolean) {
     const { chat } = turn;
     if (call.name === "ask_user") {
       if (!mayAsk) {
@@ -220,7 +227,8 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
     const tool = callable.get(call.name); // place_order is not in this list
     if (!tool) return { data: { error: { message: "No such tool." } }, ok: false, ends: false };
     if (tool === previewTool) {
-      const result = await preview(turn, call.input);
+      const { note, ...input } = parse(previewForAi, call.input) as { note?: string };
+      const result = await preview(turn, input, alreadySpoke ? "" : note?.trim());
       return { ...result, ends: result.ok };
     }
     const input = tool.name === "search_restaurants" ? { limit: 5, ...(call.input as object) } : call.input;
@@ -236,6 +244,8 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
     const items = cart.lines.map(
       ({ dish, quantity }) => `${quantity} x ${dish.name} [${dish.id}] at ${rupees(dish.pricePaise)}`,
     );
+    const nearby = [...ctx.catalog.restaurants.values()].filter((r) => r.city === profile.city && r.isOpen);
+    const cuisines = [...new Set(nearby.map((r) => r.cuisine))].sort();
     const notes = chat.notes.splice(0);
     return [
       "<state>",
@@ -243,6 +253,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
       `User: diet ${profile.diet}; allergies: ${profile.allergens.join(", ") || "none"}; ` +
         `budget per order: ${profile.budgetPaise === null ? "none" : rupees(profile.budgetPaise)}; ` +
         `delivery city: ${profile.city}`,
+      `Cuisines open in ${profile.city}: ${cuisines.join(", ")}`,
       cart.restaurant
         ? `Cart: ${items.join("; ")}. From ${cart.restaurant.name} [${cart.restaurant.id}]. Total ${rupees(cart.totalPaise)}`
         : "Cart: empty",
@@ -267,9 +278,10 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
 
     while (stats.ai_calls < MAX_AI_CALLS) {
       const request = { system: SYSTEM_PROMPT, tools: modelTools, history: chat.history };
+      turn.emit({ type: "status", text: "Thinking" }); // before reserving, which can wait a moment
       const reserved = await budget.reserve(model.maxCostMicroUsd(request));
-      if (!reserved) return turn.add({ type: "notice", reason: "paused", text: PAUSED });
-      turn.emit({ type: "status", text: "Thinking" });
+      if (reserved === "used_up") return turn.add({ type: "notice", reason: "paused", text: PAUSED });
+      if (reserved === "busy") return turn.add({ type: "notice", reason: "info", text: BUSY });
       stats.ai_calls++;
       const reply = await model
         .reply({ ...request, signal, onText: (piece) => turn.emit({ type: "text", text: piece }) })
@@ -279,6 +291,9 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
         });
       await reserved.settle(reply.costMicroUsd);
       stats.cost_usd += reply.costMicroUsd / 1_000_000;
+      stats.input_tokens += reply.tokens.input;
+      stats.cached_tokens += reply.tokens.cached;
+      stats.output_tokens += reply.tokens.output;
 
       if (reply.stop === "refused") {
         chat.history = []; // otherwise the same words would be refused every time
@@ -299,7 +314,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
         if (ended || reply.stop !== "tools") {
           outcome = { data: { error: { message: "Not run. Call it again if needed." } }, ok: false, ends: false };
         } else {
-          outcome = await runCall(turn, call, mayAsk).catch((error: unknown) => {
+          outcome = await runCall(turn, call, mayAsk, said !== "").catch((error: unknown) => {
             if (error instanceof DomainError) return { data: errorBody(error), ok: false, ends: false };
             throw error;
           }).catch((error: unknown) => {
@@ -378,7 +393,10 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
         chat,
         userId,
         ctx: { ...baseCtx, extraLimits: chat.limits },
-        stats: { ai_calls: 0, tool_calls: 0, cost_usd: 0, ms: 0 },
+        stats: {
+          ai_calls: 0, tool_calls: 0, cost_usd: 0,
+          input_tokens: 0, cached_tokens: 0, output_tokens: 0, ms: 0,
+        },
         emit,
         add(item) {
           chat.items.push(item);
