@@ -2,6 +2,22 @@
 
 Real failures found while building, and what changed.
 
+## 22 Dec 2026: Genie said it was "paused until midnight" with half its money left
+
+- **Found by:** running six real conversations at the same time.
+- **What happened:** three of them were told that today's AI budget was used up. Only $0.44 of the $1 had been counted.
+- **Cause:** before each AI call we set aside the most it could cost, $0.12 to $0.22, although a real call costs about a cent. A few calls at once held the rest of the cap, and the code treated held money as spent money.
+- **Fix:** an answer can now be at most 2,500 tokens, so less is held. When only held money is in the way, the call waits for the others to finish. "Paused" is shown only when the money is really used. The cap itself is as strict as before.
+- **Regression tests:** "a call waits for money that others only hold, and stops at once when it is really used" in `tests/integration/genie.test.ts`. All six conversations then passed at the same time.
+
+## 22 Dec 2026: "veg biryani" in Bengaluru led to a rasmalai
+
+- **Found by:** trying the page with a scripted AI.
+- **What happened:** the search returned the menu of "Biryani Express 31", a dessert shop. Bengaluru has no biryani.
+- **Cause:** the fix of 21 Dec stopped a query from mixing food words and name words, but a single food word could still match a restaurant's name.
+- **Fix:** if any dish or cuisine in the catalog matches the query, it is about food and names are ignored. Otherwise it names a restaurant.
+- **Regression tests:** "a restaurant's name does not make its food match" and "every restaurant can still be found by its name" in `tests/search.test.ts`.
+
 ## 22 Dec 2026: an assistant could approve its own Rs 3,430 order
 
 - **Found by:** reviewing the repo as a strict judge and calling the tools the way a careless assistant would.
