@@ -18,7 +18,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx --env-file-if-exists=.env.local src/db/seed.ts",
-    "test:unit": "vitest run --project unit"
+    "test:unit": "vitest run --project unit",
+    "eval": "tsx evals/intents.ts",
+    "eval:traps": "tsx evals/traps.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.24.0",
