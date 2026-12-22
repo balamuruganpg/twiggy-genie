@@ -20,6 +20,7 @@ export interface AppOptions {
   logger?: FastifyServerOptions["logger"];
   model?: ChatModel | null; // without one, Genie explains how to order without AI
   budget?: Budget;
+  aiMessagesPerVisitor?: number; // per day and address
   webRoot?: string; // folder of the built web page
 }
 
@@ -53,7 +54,7 @@ export async function buildApp(ctx: Context, options: AppOptions = {}) {
     budget: options.budget ?? dailyBudget(ctx.db, 1),
     log: (entry) => app.log.info(entry),
   });
-  genieRoutes(app, ctx, genie, createChats());
+  genieRoutes(app, ctx, genie, createChats(), options.aiMessagesPerVisitor ?? 40);
 
   if (options.webRoot) {
     await app.register(fastifyStatic, {

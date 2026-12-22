@@ -2,6 +2,7 @@
 // what counts as a yes, and only code can place an order.
 import { parseAllergens } from "../catalog/allergens.js";
 import { viewCart } from "../domain/cart.js";
+import { trackOrder } from "../domain/orders.js";
 import { loadProfile, rupees, stricterDiet, type Context } from "../domain/context.js";
 import { describeUnexpected, DomainError, errorBody, parse } from "../errors.js";
 import { runTool, type Tool, type ToolResult } from "../mcp/tools.js";
@@ -10,12 +11,12 @@ import type { Budget } from "./budget.js";
 import type { Cart, Chat, Item } from "./chats.js";
 import { ModelUnavailable, type ChatModel, type ToolCall } from "./model.js";
 import { SYSTEM_PROMPT } from "./prompt.js";
-import { askInput, callable, describeCall, limitsInput, modelTools, placeTool, previewTool } from "./tools.js";
+import { askInput, callable, cancelTool, describeCall, limitsInput, modelTools, placeTool, previewTool } from "./tools.js";
 import { readAnswer } from "./yes.js";
 
 const MAX_AI_CALLS = 8;
 const TURN_TIMEOUT_MS = 120_000;
-const MAX_HISTORY_CHARS = 150_000;
+const MAX_HISTORY_CHARS = 80_000; // also limits what one message can cost
 
 /** What the browser receives while a turn runs. */
 export type GenieEvent =
@@ -33,13 +34,17 @@ export interface Stats {
 }
 
 /** Which button is active: the page greys out every other one. */
-export type PendingView = { confirmation_id: string; approve_amount: boolean } | null;
+export type PendingView =
+  | { type: "order"; confirmation_id: string; approve_amount: boolean }
+  | { type: "cancel"; order_id: string }
+  | null;
 
-export const pendingView = ({ pending }: Chat): PendingView =>
-  pending && {
-    confirmation_id: pending.confirmationId,
-    approve_amount: pending.askedAboutAmount,
-  };
+export function pendingView({ pending }: Chat): PendingView {
+  if (!pending) return null;
+  if (pending.type === "cancel") return { type: "cancel", order_id: pending.orderId };
+  const { confirmationId, askedAboutAmount } = pending;
+  return { type: "order", confirmation_id: confirmationId, approve_amount: askedAboutAmount };
+}
 
 export type Action =
   | { type: "message"; text: string }
@@ -54,6 +59,7 @@ interface Deps {
 }
 
 interface Turn {
+  mayUseAi(): Promise<boolean>; // false when this visitor used their share
   chat: Chat;
   userId: string;
   ctx: Context; // includes the limits said in this chat
@@ -64,6 +70,9 @@ interface Turn {
 
 const PAUSED =
   "Genie's AI has used its budget for today and is paused until midnight, India time. " +
+  "You can still order: open Browse, add dishes to your cart, then choose Review order.";
+const USED_SHARE =
+  "You have used your share of Genie's AI for today, so there is some left for others. " +
   "You can still order: open Browse, add dishes to your cart, then choose Review order.";
 const NO_AI =
   "Genie's AI is not switched on here. You can still order: open Browse, add dishes to your " +
@@ -91,6 +100,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
     if (!result.ok) return result;
     const shown = result.data as unknown as ReturnType<typeof presentPreview>;
     turn.chat.pending = {
+      type: "order",
       confirmationId: shown.confirmation_id,
       total: shown.total,
       askedAboutAmount: false,
@@ -106,7 +116,8 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
   /** The only place in Genie that orders. It runs only for a yes that code recognised. */
   async function place(turn: Turn): Promise<void> {
     const { chat } = turn;
-    const pending = chat.pending!;
+    const { pending } = chat;
+    if (pending?.type !== "order") return;
     const result = await useTool(turn, placeTool, {
       confirmation_id: pending.confirmationId,
       approve_over_budget: pending.askedAboutAmount,
@@ -152,6 +163,31 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
     }
   }
 
+  /** The AI asked to cancel. Checks that it is possible, then asks the person. */
+  async function askToCancel(turn: Turn, call: ToolCall) {
+    const { order_id } = parse(cancelTool.input, call.input) as { order_id: string };
+    const order = await trackOrder(turn.ctx, turn.userId, order_id);
+    if (!order.canCancel) {
+      const message = `This order is ${order.status} and can no longer be cancelled.`;
+      return { data: { error: { message } }, ok: false, ends: false };
+    }
+    turn.chat.pending = { type: "cancel", orderId: order.id, isLatest: true };
+    const question = `Cancel the order from ${order.restaurantName} for ${rupees(order.totalPaise)}? Reply yes to cancel it.`;
+    turn.add({ type: "cancel", order_id: order.id, question });
+    return { data: { asked: true }, ok: true, ends: true };
+  }
+
+  async function cancel(turn: Turn, orderId: string): Promise<void> {
+    turn.chat.pending = null;
+    const result = await useTool(turn, cancelTool, { order_id: orderId });
+    turn.chat.notes.push(result.ok ? `The server cancelled order ${orderId}.` : `Order ${orderId} was not cancelled.`);
+    turn.add(
+      result.ok
+        ? { type: "assistant", text: "Your order is cancelled." }
+        : { type: "notice", reason: "problem", text: result.data.error.message },
+    );
+  }
+
   /** Runs one call from the AI and says what to tell it. */
   async function runCall(turn: Turn, call: ToolCall, mayAsk: boolean) {
     const { chat } = turn;
@@ -178,6 +214,8 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
       turn.add({ type: "tool", name: call.name, label, ok: true, input: call.input, result: data });
       return { data, ok: true, ends: false };
     }
+
+    if (call.name === cancelTool.name) return askToCancel(turn, call);
 
     const tool = callable.get(call.name); // place_order is not in this list
     if (!tool) return { data: { error: { message: "No such tool." } }, ok: false, ends: false };
@@ -217,6 +255,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
   async function think(turn: Turn, text: string): Promise<void> {
     const { chat, stats } = turn;
     if (!model) return turn.add({ type: "notice", reason: "paused", text: NO_AI });
+    if (!(await turn.mayUseAi())) return turn.add({ type: "notice", reason: "paused", text: USED_SHARE });
     const mayAsk = !chat.askedLastTurn;
     chat.askedLastTurn = false;
     if (JSON.stringify(chat.history).length > MAX_HISTORY_CHARS) {
@@ -292,12 +331,16 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
       turn.add({ type: "user", text: action.text });
       // Only a plain yes straight after our own question orders anything.
       const answer = chat.pending?.isLatest ? readAnswer(action.text) : null;
+      if (answer === "yes" && chat.pending?.type === "cancel") return cancel(turn, chat.pending.orderId);
       if (answer === "yes") return place(turn);
       if (answer === "no") {
+        const kept = chat.pending?.type === "cancel";
         chat.pending = null;
-        chat.notes.push("The user said no to the last preview. Nothing was ordered.");
-        return turn.add({ type: "assistant", text: "Okay, nothing was ordered. Your cart is still here." });
+        chat.notes.push(kept ? "The user kept the order." : "The user said no to the last preview. Nothing was ordered.");
+        const text = kept ? "Okay, your order stays as it is." : "Okay, nothing was ordered. Your cart is still here.";
+        return turn.add({ type: "assistant", text });
       }
+      if (chat.pending?.type === "cancel") chat.pending = null; // cancelling is asked again if still wanted
       if (chat.pending) chat.pending.isLatest = false; // its button still works
       return think(turn, action.text);
     }
@@ -308,7 +351,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
       return;
     }
 
-    if (chat.pending?.confirmationId !== action.confirmationId) {
+    if (chat.pending?.type !== "order" || chat.pending.confirmationId !== action.confirmationId) {
       const text = "That preview is no longer active. Nothing was ordered by this click.";
       return turn.add({ type: "notice", reason: "info", text });
     }
@@ -322,9 +365,16 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
 
   return {
     /** The caller must have claimed the chat, so only one turn runs at a time. */
-    async run(chat: Chat, userId: string, action: Action, emit: (event: GenieEvent) => void) {
+    async run(
+      chat: Chat,
+      userId: string,
+      action: Action,
+      emit: (event: GenieEvent) => void,
+      mayUseAi: () => Promise<boolean>,
+    ) {
       const started = Date.now();
       const turn: Turn = {
+        mayUseAi,
         chat,
         userId,
         ctx: { ...baseCtx, extraLimits: chat.limits },

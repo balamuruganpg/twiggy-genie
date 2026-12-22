@@ -20,6 +20,14 @@ test("a declined attempt and the backup model are both counted, each at its own 
   expect(costOf(usage({ iterations }), price)).toBeCloseTo(10 * 2 + 10 * 4 + 5 * 20);
 });
 
+test("the amount set aside covers a declined answer and the backup model", () => {
+  const request = { system: "s".repeat(1000), tools: [], history: [] };
+  const most = (model: string) => anthropicModel("test", model).maxCostMicroUsd(request);
+  expect(most("claude-sonnet-5-6")).toBeGreaterThan(2 * 5000 * 10);
+  expect(most("claude-opus-5-6")).toBeGreaterThan(5000 * 20 + 5000 * 25);
+  expect(most("claude-haiku-5-5")).toBeLessThan(2 * 5000 * 0.5); // no backup
+});
+
 test("its own answers go back unchanged and tool results are matched by id", () => {
   const raw = [{ type: "thinking", thinking: "", signature: "abc" }, { type: "tool_use", id: "t1", name: "x", input: {} }];
   const messages = toMessages([

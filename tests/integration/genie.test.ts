@@ -80,7 +80,8 @@ async function newUser(profile: object = {}) {
   return { send, say, get, orderCount, setCart, headers };
 }
 const types = (r: { items: { type: string }[] }) => r.items.map((i) => i.type);
-const pendingOf = (r: { done?: GenieEvent }) => (r.done?.type === "done" ? r.done.pending : null);
+const pendingOf = (r: { done?: GenieEvent }) =>
+  r.done?.type === "done" && r.done.pending?.type === "order" ? r.done.pending : null;
 const toolResult = () => {
   const last = requests.at(-1)!.history.at(-1)!;
   return last.role === "tools" ? last.results : [];
@@ -161,7 +162,7 @@ describe("the yes step", () => {
     const { confirmation_id } = pendingOf(await u.say("get me this", calls(add(), preview())))!;
     const first = await u.send("confirm", { confirmation_id });
     expect(types(first)).toEqual(["tool", "approval"]);
-    expect(pendingOf(first)).toEqual({ confirmation_id, approve_amount: true });
+    expect(pendingOf(first)).toEqual({ type: "order", confirmation_id, approve_amount: true });
     expect(types(await u.send("confirm", { confirmation_id }))).toEqual(["notice"]);
     expect(await u.orderCount()).toBe(0);
     await u.say("yes");
@@ -186,6 +187,43 @@ describe("the yes step", () => {
     const b = await newUser();
     expect(types(await b.send("confirm", { confirmation_id }))).toEqual(["notice"]);
     expect(await db.$count(orders, eq(orders.confirmationId, confirmation_id))).toBe(0);
+  });
+});
+
+describe("cancelling", () => {
+  const placed = async () => {
+    const u = await newUser();
+    await u.say("get me this", calls(add(), preview()));
+    const done = await u.say("yes");
+    const order = done.items.find((i) => i.type === "order");
+    const order_id = order?.type === "order" ? order.order.order_id : "";
+    return { u, ask: () => calls(call("cancel_order", { order_id })), status: async () => (await u.get("/api/orders")).orders[0].status };
+  };
+
+  test("the AI can only ask; the order is cancelled after a yes", async () => {
+    const { u, ask, status } = await placed();
+    expect(types(await u.say("cancel it", ask()))).toEqual(["user", "cancel"]);
+    expect(await status()).toBe("PLACED");
+    expect(types(await u.say("yes"))).toEqual(["user", "tool", "assistant"]);
+    expect(await status()).toBe("CANCELLED");
+  });
+
+  test("a no, or any other message, keeps the order", async () => {
+    const { u, ask, status } = await placed();
+    await u.say("cancel it", ask());
+    await u.say("no");
+    await u.say("yes", { text: "Yes to what?" });
+    await u.say("cancel it", ask());
+    await u.say("wait, when does it arrive", { text: "Soon." });
+    await u.say("yes", { text: "Okay." });
+    expect(await status()).toBe("PLACED");
+  });
+
+  test("someone else's order cannot even be asked about", async () => {
+    const { ask, status } = await placed();
+    const other = await newUser();
+    expect(types(await other.say("cancel it", ask(), { text: "Not found." }))).toEqual(["user", "assistant"]);
+    expect(await status()).toBe("PLACED");
   });
 });
 
@@ -298,6 +336,23 @@ describe("the daily cap", () => {
     expect(types(await u.say("yes"))).toContain("order");
     expect(requests).toHaveLength(0);
   });
+});
+
+test("one visitor cannot use up the AI alone, and can still order by hand", async () => {
+  const small = await buildApp({ db, catalog }, { model, budget: freeBudget, aiMessagesPerVisitor: 2 });
+  const guest = () => small.inject({ method: "POST", url: "/api/auth/guest", payload: { diet: "veg", city: "Delhi" } });
+  requests = [];
+  script = [{ text: "1" }, { text: "2" }, { text: "3" }];
+  let last = "";
+  let cookie = "";
+  for (let i = 0; i < 3; i++) {
+    cookie = String((await guest()).headers["set-cookie"]).split(";")[0]!; // a new guest each time
+    last = (await small.inject({ method: "POST", url: "/api/genie/messages", headers: { cookie }, payload: { text: "hi" } })).body;
+  }
+  expect(requests).toHaveLength(2);
+  expect(last).toContain("used your share");
+  expect((await small.inject({ url: "/api/restaurants", headers: { cookie } })).statusCode).toBe(200);
+  await small.close();
 });
 
 describe("guests", () => {

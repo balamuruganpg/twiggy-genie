@@ -11,6 +11,7 @@ const envSchema = z.object({
   AI_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
   AI_MODEL: z.string().min(1).default("claude-sonnet-5-6"),
   AI_DAILY_CAP_USD: z.coerce.number().min(0).max(100).default(1),
+  AI_MESSAGES_PER_VISITOR: z.coerce.number().int().min(1).default(40), // per day and address
   ANTHROPIC_API_KEY: z.string().trim().optional(), // empty counts as not set
 });
 

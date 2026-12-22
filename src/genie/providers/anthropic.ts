@@ -5,7 +5,16 @@ const MAX_OUTPUT_TOKENS = 5000; // includes thinking
 
 // Dollars per million tokens, which is also millionths of a dollar per token.
 interface Price { input: number; output: number; cacheRead: number; cacheWrite: number }
+const SONNET_5: Price = { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 };
+const OPUS_4_8: Price = { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 };
+
+/** The dearest model that may answer when the first one declines. Haiku has no backup. */
+const backupPrice = (model: string): Price | null =>
+  model.includes("haiku") ? null : model.includes("sonnet") ? SONNET_5 : OPUS_4_8;
+
 const PRICES: Record<string, Price> = {
+  "claude-sonnet-5": SONNET_5,
+  "claude-opus-4-8": OPUS_4_8,
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
@@ -36,10 +45,11 @@ export function toMessages(history: Step[]): MessageParam[] {
 }
 
 /** Adds up every attempt: a declined one and the backup model's are both billed. */
-export function costOf(usage: Message["usage"], price: Price): number {
+export function costOf(usage: Message["usage"], price: Price, backup: Price | null = null): number {
   const attempts = usage.iterations?.length ? usage.iterations : [usage];
   return attempts.reduce((sum, used) => {
-    const rate = ("model" in used && used.model && PRICES[used.model]) || price;
+    const known = "model" in used && used.model ? PRICES[used.model] : price;
+    const rate = known ?? backup ?? price;
     return (
       sum +
       used.input_tokens * rate.input +
@@ -63,6 +73,7 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
     // Without a price the daily cap could not work.
     throw new Error(`AI_MODEL ${model} has no price. Known: ${Object.keys(PRICES).join(", ")}`);
   }
+  const backup = backupPrice(model);
   const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
 
   return {
@@ -70,7 +81,8 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
     maxCostMicroUsd({ system, tools, history }) {
       // Real text needs fewer tokens than one for every two bytes, so this guesses high.
       const tokens = Buffer.byteLength(JSON.stringify([system, tools, history])) / 2;
-      return tokens * price.cacheWrite + MAX_OUTPUT_TOKENS * price.output;
+      const most = (rate: Price) => tokens * rate.cacheWrite + MAX_OUTPUT_TOKENS * rate.output;
+      return most(price) + (backup ? most(backup) : 0); // a declined answer is billed as well
     },
     async reply({ system, tools, history, onText, signal }: ModelRequest) {
       const stream = client.beta.messages.stream(
@@ -80,8 +92,7 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
           output_config: { effort: "medium" },
           cache_control: { type: "ephemeral" }, // repeats of the same start cost far less
           // If the model declines a request, a backup model that Anthropic picks answers.
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
+          ...(backup && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
           system,
           tools: tools.map((tool) => ({
             name: tool.name,
@@ -105,7 +116,7 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
           block.type === "tool_use" ? [{ id: block.id, name: block.name, input: block.input }] : [],
         ),
         stop: STOPS[message.stop_reason ?? ""] ?? "cut_off",
-        costMicroUsd: costOf(message.usage, price),
+        costMicroUsd: costOf(message.usage, price, backup),
         raw: message.content,
       };
     },

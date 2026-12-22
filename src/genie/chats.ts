@@ -13,11 +13,13 @@ export type Item =
   | { type: "question"; question: string; options: string[] }
   | { type: "preview"; preview: ReturnType<typeof presentPreview>; question: string }
   | { type: "approval"; confirmation_id: string; question: string }
+  | { type: "cancel"; order_id: string; question: string }
   | { type: "order"; order: ReturnType<typeof presentOrder> }
   | { type: "notice"; reason: "paused" | "problem" | "info"; text: string };
 
 /** A preview that is waiting for a yes. */
-export interface Pending {
+interface PendingOrder {
+  type: "order";
   confirmationId: string;
   total: number;
   /** The server refused once because of the amount, and we asked a second time. */
@@ -25,6 +27,9 @@ export interface Pending {
   /** Nothing was said since, so a typed "yes" can only mean this. */
   isLatest: boolean;
 }
+
+/** What a yes would do now. Only one thing at a time, so its meaning is never in doubt. */
+export type Pending = PendingOrder | { type: "cancel"; orderId: string; isLatest: boolean };
 
 export interface Chat {
   history: Step[]; // for the AI

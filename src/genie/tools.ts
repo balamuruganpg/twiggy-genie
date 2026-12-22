@@ -1,4 +1,5 @@
 // What the AI can do. place_order is missing on purpose: only code calls it, after a yes.
+// cancel_order only asks the user; code cancels after a yes.
 import { z } from "zod";
 import type { Catalog } from "../catalog/load.js";
 import { DIETS } from "../constants.js";
@@ -8,6 +9,7 @@ import type { ModelTool } from "./model.js";
 const byName = new Map(orderingTools.map((tool) => [tool.name, tool]));
 export const previewTool = byName.get("preview_order")!;
 export const placeTool = byName.get("place_order")!;
+export const cancelTool = byName.get("cancel_order")!;
 
 export const askInput = z.strictObject({
   question: z.string().trim().min(1).max(300),
@@ -36,7 +38,10 @@ export const modelTools: ModelTool[] = [
       tool === previewTool
         ? "Show the user the cart with total, address and delivery estimate, and ask for their yes. " +
           "This ends your turn. The server places the order after they agree; you cannot."
-        : tool.description,
+        : tool === cancelTool
+          ? "Ask the user to confirm cancelling an order, when they want that. This ends your turn. " +
+            "The server cancels it after their yes. Possible only until cooking starts."
+          : tool.description,
     inputSchema: schemaOf(tool.input),
   })),
   {
@@ -70,7 +75,8 @@ export function describeCall(catalog: Catalog, tool: Tool, rawInput: unknown, re
         input.max_price !== undefined && `under Rs ${input.max_price}`,
         input.max_eta_minutes !== undefined && `within ${input.max_eta_minutes} min`,
       ].filter(Boolean);
-      const count = result.ok ? `: ${data.total_restaurants} restaurants` : problem;
+      const total = data.total_restaurants;
+      const count = result.ok ? `: ${total} ${total === 1 ? "restaurant" : "restaurants"}` : problem;
       return `Searched ${what.join(" ")}${count}`;
     }
     case "get_menu":

@@ -18,6 +18,7 @@ const app = await buildApp(
     trustProxy: config.TRUST_PROXY,
     model,
     budget: dailyBudget(db, config.AI_DAILY_CAP_USD),
+    aiMessagesPerVisitor: config.AI_MESSAGES_PER_VISITOR,
     webRoot: existsSync(webRoot) ? webRoot : undefined,
     logger: { redact: ["req.headers.authorization", "req.headers.cookie"] },
   },

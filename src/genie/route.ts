@@ -5,7 +5,7 @@ import { hash } from "../auth/tokens.js";
 import type { Context } from "../domain/context.js";
 import { parse } from "../errors.js";
 import { claim, type Chats } from "./chats.js";
-import { pendingView, type Action, type Genie } from "./genie.js";
+import { pendingView, type Action, type Genie, type GenieEvent } from "./genie.js";
 
 const messageInput = z.strictObject({ text: z.string().trim().min(1).max(1000) });
 const confirmInput = z.strictObject({
@@ -15,7 +15,16 @@ const confirmInput = z.strictObject({
 
 const perMinute = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
 
-export function genieRoutes(app: FastifyInstance, ctx: Context, genie: Genie, chats: Chats): void {
+export function genieRoutes(
+  app: FastifyInstance,
+  ctx: Context,
+  genie: Genie,
+  chats: Chats,
+  messagesPerDay: number,
+): void {
+  // Counted per address and not per user, because anyone can become a new guest.
+  const dailyShare = app.createRateLimit({ max: messagesPerDay, timeWindow: "1 day" });
+
   /** One chat per login, so two devices of one user do not mix. */
   async function open(request: FastifyRequest) {
     const token = requestToken(request);
@@ -34,8 +43,12 @@ export function genieRoutes(app: FastifyInstance, ctx: Context, genie: Genie, ch
       "cache-control": "no-cache, no-transform",
       "x-accel-buffering": "no", // asks proxies not to hold the text back
     });
-    await genie.run(chat, userId, action, (event) => {
+    const emit = (event: GenieEvent) => {
       if (!raw.destroyed) raw.write(`data: ${JSON.stringify(event)}\n\n`);
+    };
+    await genie.run(chat, userId, action, emit, async () => {
+      const share = await dailyShare(request);
+      return share.isAllowed || !share.isExceeded;
     });
     raw.end();
   }
