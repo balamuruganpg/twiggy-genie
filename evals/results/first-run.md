@@ -1,6 +1,6 @@
 # Eval results
 
-Written by `npm run eval`. Every conversation is in `conversations.json`.
+Written by `npm run eval`. Every conversation is in `first-run.json`.
 
 | Measure | Result |
 |---|---|
