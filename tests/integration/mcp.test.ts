@@ -215,6 +215,27 @@ describe.concurrent("traps", () => {
     expect((await call("search_restaurants", { query: "dosa", city: null })).code).toBe("OK");
   });
 
+  test("a misspelt argument is refused by name, never ignored", async () => {
+    const { call } = await shopper();
+    const cases: [string, Record<string, unknown>, string][] = [
+      ["add_to_cart", { dish_id: "D0001", qty: 4 }, "qty"],
+      ["search_restaurants", { maxPrice: 100 }, "maxPrice"],
+      ["get_menu", { restaurant_id: "R001", diet: "veg" }, "diet"],
+      ["preview_order", { maxTotal: 100 }, "maxTotal"],
+      ["place_order", { confirmationId: "x" }, "confirmationId"],
+      ["track_order", { id: "x" }, "id"],
+      ["cancel_order", { order_id: "x", reason: "late" }, "reason"],
+    ];
+    for (const [name, args, wrong] of cases) {
+      const { code, data } = await call(name, args);
+      expect(code).toBe("INVALID_INPUT");
+      expect(data.error.message).toContain(`"${wrong}"`);
+      expect(data.error.hint).toContain("Allowed fields: ");
+    }
+    const cart = await call("view_cart", { random_string: "" });
+    expect(cart).toMatchObject({ code: "OK", data: { items: [] } });
+  });
+
   test("attack text in restaurant descriptions never reaches the assistant", async () => {
     const { call } = await shopper();
     for (const restaurant_id of ["R007", "R023", "R041", "R058", "R077", "R096", "R111", "R118"]) {

@@ -5,9 +5,10 @@ import { parseCity } from "./catalog/geo.js";
 import type { SearchFilters } from "./domain/search.js";
 import { DomainError } from "./errors.js";
 
+// All strict: ignoring an unknown name such as "qty" would order the wrong amount.
 const rupees = z.number().min(0).max(1_000_000);
 
-export const searchInput = z.object({
+export const searchInput = z.strictObject({
   query: z.string().max(100).optional().describe("Dish or restaurant name, e.g. 'paneer biryani'"),
   city: z.string().max(40).optional().describe("Defaults to the user's own city"),
   cuisine: z
@@ -27,7 +28,7 @@ export const searchInput = z.object({
   limit: z.number().int().min(1).max(20).optional().describe("Restaurants to return, default 10"),
 });
 
-export const cartItemInput = z.object({
+export const cartItemInput = z.strictObject({
   dish_id: z.string().max(20).describe("Dish id such as D0001, from a search or menu"),
   quantity: z.number().default(1).describe("1 to 50; with mode set, 0 removes the dish"),
   mode: z
@@ -36,13 +37,13 @@ export const cartItemInput = z.object({
     .describe("add: add this many more. set: make the quantity exactly this"),
 });
 
-export const previewInput = z.object({
+export const previewInput = z.strictObject({
   max_total: rupees
     .optional()
     .describe("If the user gave a limit for this order, in rupees. Fails when the total is higher"),
 });
 
-export const placeOrderInput = z.object({
+export const placeOrderInput = z.strictObject({
   confirmation_id: z.string().max(100).optional().describe("Required. From preview_order"),
   approve_over_budget: z
     .boolean()

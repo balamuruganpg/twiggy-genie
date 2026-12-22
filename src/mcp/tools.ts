@@ -53,7 +53,7 @@ export const tools: Tool[] = [
     description:
       "The full menu of one restaurant, with each dish marked safe or not for this user and why. " +
       "Several dishes can share a name, so always use the dish id.",
-    input: z.object({ restaurant_id: z.string().max(20).describe("Such as R001") }),
+    input: z.strictObject({ restaurant_id: z.string().max(20).describe("Such as R001") }),
     output: menuOutput,
     effect: "reads",
     run: async (ctx, userId, input) =>
@@ -77,6 +77,7 @@ export const tools: Tool[] = [
     name: "view_cart",
     title: "View cart",
     description: "The current cart with prices, total and delivery estimate.",
+    // Not strict: some clients send a made-up argument when a tool takes none.
     input: z.object({}),
     output: cartOutput,
     effect: "reads",
@@ -119,7 +120,7 @@ export const tools: Tool[] = [
     name: "track_order",
     title: "Track order",
     description: "Status and timeline of one order. Without order_id, the user's latest order.",
-    input: z.object({ order_id: z.string().max(100).optional().describe("From place_order") }),
+    input: z.strictObject({ order_id: z.string().max(100).optional().describe("From place_order") }),
     output: orderOutput,
     effect: "reads",
     run: async (ctx, userId, input) => presentOrder(await trackOrder(ctx, userId, input.order_id)),
@@ -130,7 +131,7 @@ export const tools: Tool[] = [
     description:
       "Cancel an order. Possible only until the restaurant starts preparing it, about 3 minutes " +
       "after placing. Call only when the user asks to cancel.",
-    input: z.object({ order_id: z.string().max(100).describe("From place_order") }),
+    input: z.strictObject({ order_id: z.string().max(100).describe("From place_order") }),
     output: orderOutput,
     effect: "commits",
     run: async (ctx, userId, input) => presentOrder(await cancelOrder(ctx, userId, input.order_id)),

@@ -47,7 +47,13 @@ export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<
   const problems = result.error.issues.map((issue) =>
     issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
   );
-  throw new DomainError("INVALID_INPUT", problems.join("; "), "Fix these fields and try again.");
+  // A misspelt name is easier to fix next to the right ones.
+  const misnamed = result.error.issues.some((issue) => issue.code === "unrecognized_keys");
+  const hint =
+    misnamed && schema instanceof z.ZodObject
+      ? `Allowed fields: ${Object.keys(schema.shape).join(", ") || "none"}.`
+      : "Fix these fields and try again.";
+  throw new DomainError("INVALID_INPUT", problems.join("; "), hint);
 }
 
 /** Safe to log. A failed query's own message lists its values, so only its cause is used. */
