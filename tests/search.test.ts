@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { loadCatalog, type Dish } from "../src/catalog/load.js";
 import { findConflicts, unverifiedAllergens } from "../src/domain/guardrails.js";
 import { getMenu, searchRestaurants, type Shopper } from "../src/domain/search.js";
-import type { Diet } from "../src/constants.js";
+import { CITIES, type City, type Diet } from "../src/constants.js";
 
 const catalog = loadCatalog();
 const shopper = (over: Partial<Shopper> = {}): Shopper => ({
@@ -116,6 +116,30 @@ test("does not mix words from the dish and the restaurant name", () => {
   const found = searchRestaurants(catalog, shopper({ city: "Delhi" }), { query: "chicken biryani" });
   expect(found.results).toEqual([]);
   expect(found.availableInCities).toEqual(["Mumbai", "Hyderabad", "Chennai"]);
+});
+
+test("a restaurant's name does not make its food match", () => {
+  // Bengaluru has no biryani. "Biryani Express 31" is there, but it sells desserts.
+  const me = shopper({ diet: "veg" });
+  const found = searchRestaurants(catalog, me, { query: "biryani", veg: true, maxPricePaise: 30_000 });
+  expect(found.results).toEqual([]);
+  expect(found.similarNames).toEqual([]); // suggesting that name would mislead in the same way
+  expect(found.availableInCities).toEqual(["Mumbai", "Hyderabad", "Chennai"]);
+});
+
+test.each(["biryani", "dosa", "chaat", "paneer", "masala"])("%s finds only that food, in every city", (query) => {
+  for (const city of CITIES) {
+    for (const { restaurant, dishes } of searchRestaurants(catalog, shopper({ city }), { query, limit: 20 }).results) {
+      for (const { dish } of dishes) expect(`${dish.name} ${restaurant.cuisine}`.toLowerCase()).toContain(query);
+    }
+  }
+});
+
+test("every restaurant can still be found by its name", () => {
+  for (const { id, name, city } of catalog.restaurants.values()) {
+    const found = searchRestaurants(catalog, shopper({ city: city as City }), { query: name });
+    expect(found.results.map((v) => v.restaurant.id)).toContain(id);
+  }
 });
 
 test("never calls a dish safe when an allergen cannot be verified", () => {

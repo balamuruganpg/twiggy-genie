@@ -98,14 +98,17 @@ function hasEveryWord(queryWords: string[], text: string): boolean {
   );
 }
 
+const isThisFood = (queryWords: string[], restaurant: Restaurant, dish: Dish) =>
+  hasEveryWord(queryWords, `${dish.name} ${restaurant.cuisine}`);
+
 /**
- * The query describes the food or names the restaurant, never a mix of both.
- * Otherwise "chicken biryani" finds Butter Chicken at a place called Biryani Hub.
+ * The query is about food if any dish in any city matches it; otherwise it names a
+ * restaurant. Never both: "Biryani Express 31" sells only desserts, so its name must not
+ * answer a search for biryani.
  */
-function matchesQuery(queryWords: string[], restaurant: Restaurant, dish: Dish): boolean {
-  return (
-    hasEveryWord(queryWords, `${dish.name} ${restaurant.cuisine}`) ||
-    hasEveryWord(queryWords, restaurant.name)
+function isFoodQuery(catalog: Catalog, queryWords: string[]): boolean {
+  return [...catalog.dishes.values()].some((dish) =>
+    isThisFood(queryWords, catalog.restaurants.get(dish.restaurantId)!, dish),
   );
 }
 
@@ -128,9 +131,10 @@ function findMatches(
   shopper: Shopper,
   f: SearchFilters,
   city: City,
+  queryWords: string[],
+  aboutFood: boolean,
 ): RestaurantView[] {
   const cuisine = f.cuisine?.trim().toLowerCase();
-  const queryWords = words(f.query ?? "");
 
   return [...catalog.restaurants.values()]
     .filter(
@@ -150,7 +154,7 @@ function findMatches(
           (f.maxEtaMinutes === undefined || eta <= f.maxEtaMinutes) &&
           (f.minSpice === undefined || dish.spiceLevel >= f.minSpice) &&
           (f.maxSpice === undefined || dish.spiceLevel <= f.maxSpice) &&
-          matchesQuery(queryWords, r, dish),
+          (aboutFood ? isThisFood(queryWords, r, dish) : hasEveryWord(queryWords, r.name)),
       ),
     )
     .filter((view) => view.dishes.length > 0)
@@ -169,7 +173,9 @@ export function searchRestaurants(
   filters: SearchFilters = {},
 ): SearchResult {
   const city = filters.city ?? shopper.city;
-  const matches = findMatches(catalog, shopper, filters, city);
+  const queryWords = words(filters.query ?? "");
+  const aboutFood = isFoodQuery(catalog, queryWords);
+  const matches = findMatches(catalog, shopper, filters, city, queryWords, aboutFood);
   const limit = Math.min(Math.max(filters.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
   const result: SearchResult = {
     results: matches.slice(0, limit),
@@ -180,9 +186,9 @@ export function searchRestaurants(
   if (matches.length === 0) {
     // Distance rules out other cities, so the ETA limit is ignored here.
     const anywhere = { ...filters, maxEtaMinutes: undefined };
-    result.similarNames = findSimilarNames(catalog, words(filters.query ?? ""), city);
+    if (!aboutFood) result.similarNames = findSimilarNames(catalog, queryWords, city);
     result.availableInCities = CITIES.filter(
-      (c) => c !== city && findMatches(catalog, shopper, anywhere, c).length > 0,
+      (c) => c !== city && findMatches(catalog, shopper, anywhere, c, queryWords, aboutFood).length > 0,
     );
   }
   return result;
