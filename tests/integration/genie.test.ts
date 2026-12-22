@@ -38,7 +38,7 @@ const add = (dish_id = "D0001", quantity = 1, mode = "add") => call("add_to_cart
 const preview = () => call("preview_order");
 
 let budget: Budget;
-let settled: number[] = [];
+let settled: (number | undefined)[] = [];
 const freeBudget: Budget = { reserve: async () => ({ settle: async (x) => void settled.push(x) }) };
 let app: Awaited<ReturnType<typeof buildApp>>;
 beforeAll(async () => {
@@ -313,9 +313,9 @@ describe("the turn", () => {
   test("a broken or declining AI leaves a clear message and a working chat", async () => {
     const u = await newUser();
     expect((await u.say("hi", new Error("network"))).items.at(-1)).toMatchObject({ type: "notice", reason: "problem" });
-    expect(settled).toEqual([]); // the cost is unknown, so the full amount stays counted
+    expect(settled).toEqual([undefined]); // the cost is unknown, so the full amount stays counted
     await u.say("hi", new ModelUnavailable("529"));
-    expect(settled).toEqual([0]);
+    expect(settled).toEqual([undefined, 0]);
     await u.say("bad", { stop: "refused" });
     await u.say("biryani", { text: "Sure." });
     expect(requests.at(-1)!.history).toHaveLength(1);
@@ -354,6 +354,15 @@ describe("the daily cap", () => {
     if (typeof got !== "string") await got.settle(8); // 9 of 10 are really spent now
     const started = Date.now();
     expect(await cap.reserve(4)).toBe("used_up");
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  test("a call that failed keeps its full cost, and nobody waits for it", async () => {
+    const u = await newUser();
+    budget = dailyBudget(db, 0.000015, day(offset + 4), 10_000); // room for one call of 10
+    await u.say("hi", new Error("network"));
+    const started = Date.now();
+    expect((await u.say("hi", { text: "never sent" })).items.at(-1)).toMatchObject({ reason: "paused" });
     expect(Date.now() - started).toBeLessThan(5000);
   });
 

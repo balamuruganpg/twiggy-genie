@@ -286,7 +286,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
       const reply = await model
         .reply({ ...request, signal, onText: (piece) => turn.emit({ type: "text", text: piece }) })
         .catch(async (error: unknown) => {
-          if (error instanceof ModelUnavailable) await reserved.settle(0);
+          await reserved.settle(error instanceof ModelUnavailable ? 0 : undefined);
           throw error;
         });
       await reserved.settle(reply.costMicroUsd);

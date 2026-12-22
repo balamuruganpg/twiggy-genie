@@ -3,8 +3,8 @@ import type { Db } from "../db/client.js";
 import { aiSpend } from "../db/schema.js";
 
 interface Reserved {
-  /** Replaces the amount set aside with what the call really cost. */
-  settle(actualMicroUsd: number): Promise<void>;
+  /** Must follow every call. Without an amount, the cost is unknown and all of it stays counted. */
+  settle(actualMicroUsd?: number): Promise<void>;
 }
 
 export interface Budget {
@@ -42,7 +42,7 @@ export function dailyBudget(db: Db, capUsd: number, today: SQL = TODAY, waitMs =
     if (!row) return null;
     held += amount;
     return {
-      async settle(actual) {
+      async settle(actual = amount) {
         const change = Math.ceil(actual) - amount;
         try {
           await db
