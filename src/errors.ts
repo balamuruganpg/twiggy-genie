@@ -40,6 +40,10 @@ export function errorBody(error: DomainError) {
   return { error: { code, message, hint, details } };
 }
 
+/** For text we store: Postgres cannot hold a null character and would fail with a 500. */
+export const storedText = () =>
+  z.string().refine((text) => !text.includes("\0"), "must not contain a null character");
+
 /** Validates input, and names every wrong field in one readable error. */
 export function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
   const result = schema.safeParse(input ?? {});

@@ -213,6 +213,7 @@ describe.concurrent("traps", () => {
       ["add_to_cart", { dish_id: "D0001", quantity: -2 }],
       ["add_to_cart", { dish_id: "D0001", quantity: 1.5 }],
       ["add_to_cart", { dish_id: "D0001", quantity: 51 }],
+      ["add_to_cart", { dish_id: "D0001\0", quantity: 0, mode: "set" }],
       ["search_restaurants", { city: "Paris" }],
       ["search_restaurants", { max_price: "cheap" }],
     ];

@@ -122,6 +122,10 @@ describe.concurrent("accounts", () => {
     }
     const far = await client().post("/api/auth/signup", signUpBody({ lat: 19.07, lng: 72.87 }));
     expect(far.body.error.message).toContain("too far");
+    for (const field of ["name", "address_line"]) {
+      const nul = await client().post("/api/auth/signup", signUpBody({ [field]: "A\0B" }));
+      expect(nul.body.error).toMatchObject({ code: "INVALID_INPUT", message: expect.stringContaining(field) });
+    }
     const extra = await client().post("/api/auth/signup", signUpBody({ id: "x" }));
     expect(extra.status).toBe(400);
   });

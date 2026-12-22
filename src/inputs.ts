@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { parseCity } from "./catalog/geo.js";
 import type { SearchFilters } from "./domain/search.js";
-import { DomainError } from "./errors.js";
+import { DomainError, storedText } from "./errors.js";
 
 // All strict: ignoring an unknown name such as "qty" would order the wrong amount.
 const rupees = z.number().min(0).max(1_000_000);
@@ -29,7 +29,7 @@ export const searchInput = z.strictObject({
 });
 
 export const cartItemInput = z.strictObject({
-  dish_id: z.string().max(20).describe("Dish id such as D0001, from a search or menu"),
+  dish_id: storedText().max(20).describe("Dish id such as D0001, from a search or menu"),
   quantity: z.number().default(1).describe("1 to 50; with mode set, 0 removes the dish"),
   mode: z
     .enum(["add", "set"])

@@ -6,7 +6,7 @@ import { parseAllergens } from "../catalog/allergens.js";
 import { CITY_CENTRES, distanceKm, parseCity } from "../catalog/geo.js";
 import { CITIES, DIETS } from "../constants.js";
 import { users } from "../db/schema.js";
-import { DomainError } from "../errors.js";
+import { DomainError, storedText } from "../errors.js";
 import type { Context } from "./context.js";
 
 export const SESSION_DAYS = 30;
@@ -36,12 +36,12 @@ export const evalProfileInput = z.object({
 });
 
 const profileFields = {
-  name: z.string().trim().min(1).max(80).nullable(),
+  name: storedText().trim().min(1).max(80).nullable(),
   diet,
   allergens,
   city,
   budget,
-  address_line: z.string().trim().min(1).max(200).nullable(),
+  address_line: storedText().trim().min(1).max(200).nullable(),
   lat: z.number().min(-90).max(90).nullable(),
   lng: z.number().min(-180).max(180).nullable(),
 };
