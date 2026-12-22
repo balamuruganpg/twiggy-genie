@@ -67,7 +67,7 @@ export async function previewOrder(
 ): Promise<Preview> {
   return ctx.db.transaction(async (tx) => {
     const cart = await lockCart(tx, userId);
-    const profile = await loadProfile(tx, userId);
+    const profile = await loadProfile(ctx, tx, userId);
     const view = await checkedCart(tx, ctx, cart, profile);
     const max = options.maxTotalPaise;
     if (max !== undefined && view.totalPaise > max) {
@@ -171,7 +171,7 @@ export async function placeOrder(
     if (confirmation.cartVersion !== cart.version) throw stale;
 
     // What the user agreed to must still be exactly what we are about to order.
-    const profile = await loadProfile(tx, userId);
+    const profile = await loadProfile(ctx, tx, userId);
     const view = await checkedCart(tx, ctx, cart, profile);
     const deliveryAddress = addressOf(profile);
     const shown = confirmation.snapshot as { deliveryAddress: DeliveryAddress };

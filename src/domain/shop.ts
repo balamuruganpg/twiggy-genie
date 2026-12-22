@@ -10,19 +10,19 @@ import {
 } from "./search.js";
 
 export async function searchFor(
-  { db, catalog }: Context,
+  ctx: Context,
   userId: string,
   filters: SearchFilters,
 ): Promise<SearchResult> {
-  return searchRestaurants(catalog, await loadProfile(db, userId), filters);
+  return searchRestaurants(ctx.catalog, await loadProfile(ctx, ctx.db, userId), filters);
 }
 
 export async function getMenuFor(
-  { db, catalog }: Context,
+  ctx: Context,
   userId: string,
   restaurantId: string,
 ): Promise<RestaurantView> {
-  const menu = getMenu(catalog, await loadProfile(db, userId), restaurantId);
+  const menu = getMenu(ctx.catalog, await loadProfile(ctx, ctx.db, userId), restaurantId);
   if (!menu) {
     throw new DomainError(
       "NOT_FOUND",

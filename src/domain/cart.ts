@@ -129,10 +129,11 @@ export function assertOrderable(profile: Profile, restaurant: Restaurant, dishes
 }
 
 export async function changeCart(
-  { db, catalog }: Context,
+  ctx: Context,
   userId: string,
   { dishId, quantity, mode = "add" }: CartChange,
 ): Promise<CartView> {
+  const { db, catalog } = ctx;
   const smallest = mode === "set" ? 0 : 1;
   if (!Number.isInteger(quantity) || quantity < smallest || quantity > MAX_QUANTITY) {
     throw new DomainError(
@@ -144,7 +145,7 @@ export async function changeCart(
 
   return db.transaction(async (tx) => {
     const cart = await lockCart(tx, userId);
-    const profile = await loadProfile(tx, userId);
+    const profile = await loadProfile(ctx, tx, userId);
     const thisItem = and(eq(cartItems.cartId, cart.id), eq(cartItems.dishId, dishId));
 
     if (quantity === 0) {
@@ -198,9 +199,9 @@ export async function changeCart(
   });
 }
 
-export async function viewCart({ db, catalog }: Context, userId: string): Promise<CartView> {
-  return db.transaction(async (tx) => {
+export async function viewCart(ctx: Context, userId: string): Promise<CartView> {
+  return ctx.db.transaction(async (tx) => {
     const cart = await lockCart(tx, userId);
-    return describeCart(tx, catalog, cart, await loadProfile(tx, userId));
+    return describeCart(tx, ctx.catalog, cart, await loadProfile(ctx, tx, userId));
   });
 }
