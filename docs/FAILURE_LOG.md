@@ -7,6 +7,8 @@ Real failures found while building, and what changed.
 - **Found by:** answering Genie with the provider's own "credit used up" error, from a local stand-in.
 - **What happened:** the chat said "Genie's AI did not answer. Try again, or use Browse to order." Trying again can never help until the owner adds credit. Ordering by hand did keep working.
 - **Cause:** every refusal by the provider was treated alike, a short overload and an empty account.
+- **Fix:** an empty account or a refused key now says that Genie is switched off, that trying again will not help, and how to order by hand. The server log says "no credit left". A short overload still says to try again.
+- **Regression test:** "without credit: says that trying again will not help, costs nothing, and ordering works" in `tests/integration/genie.test.ts`.
 
 ## 22 Dec 2026: Genie said it was "paused until midnight" with half its money left
 

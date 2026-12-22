@@ -357,6 +357,16 @@ describe("the daily cap", () => {
     expect(Date.now() - started).toBeLessThan(5000);
   });
 
+  test("without credit: says that trying again will not help, costs nothing, and ordering works", async () => {
+    const u = await newUser();
+    const last = (await u.say("biryani", new ModelUnavailable("402 no credit left", true))).items.at(-1);
+    expect(last).toMatchObject({ type: "notice", reason: "paused", text: expect.stringContaining("will not help") });
+    expect(settled).toEqual([0]);
+    await u.setCart("D0001", 1);
+    await u.send("preview");
+    expect(types(await u.say("yes"))).toContain("order");
+  });
+
   test("a call that failed keeps its full cost, and nobody waits for it", async () => {
     const u = await newUser();
     budget = dailyBudget(db, 0.000015, day(offset + 4), 10_000); // room for one call of 10

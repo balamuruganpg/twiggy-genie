@@ -107,7 +107,11 @@ export function anthropicModel(apiKey: string, model: string): ChatModel {
       stream.on("text", onText);
       const message = await stream.finalMessage().catch((error: unknown) => {
         if (error instanceof Anthropic.APIError && error.status !== undefined) {
-          throw new ModelUnavailable(`${error.status} ${error.type ?? ""}`.trim());
+          // An empty account can also arrive as a plain 400, so its text is checked too.
+          const noCredit = error.type === "billing_error" || /credit balance/i.test(error.message);
+          const needsOwner = noCredit || [401, 402, 403].includes(error.status);
+          const reason = noCredit ? "no credit left" : (error.type ?? "");
+          throw new ModelUnavailable(`${error.status} ${reason}`.trim(), needsOwner);
         }
         throw error;
       });

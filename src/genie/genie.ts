@@ -74,6 +74,9 @@ interface Turn {
 const PAUSED =
   "Genie's AI has used its budget for today and is paused until midnight, India time. " +
   "You can still order: open Browse, add dishes to your cart, then choose Review order.";
+const OUT_OF_ORDER =
+  "Genie's AI is switched off for now. This is on our side, so trying again will not help. " +
+  "You can still order: open Browse, add dishes to your cart, then choose Review order.";
 const BUSY =
   "Many people are talking to Genie right now. Please send that again in a few seconds. " +
   "Your cart is saved, and Browse works as usual.";
@@ -407,8 +410,12 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
         await act(turn, action);
       } catch (error) {
         log({ action: action.type, problem: describeUnexpected(error) });
-        const text = "Genie's AI did not answer. Your cart is saved. Try again, or use Browse to order.";
-        turn.add({ type: "notice", reason: "problem", text });
+        if (error instanceof ModelUnavailable && error.needsOwner) {
+          turn.add({ type: "notice", reason: "paused", text: OUT_OF_ORDER });
+        } else {
+          const text = "Genie's AI did not answer. Your cart is saved. Try again, or use Browse to order.";
+          turn.add({ type: "notice", reason: "problem", text });
+        }
       } finally {
         chat.busy = false;
         chat.usedAt = Date.now();

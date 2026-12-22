@@ -42,7 +42,12 @@ export interface ModelReply {
 }
 
 /** The provider answered with an error before doing any work, so it cost nothing. */
-export class ModelUnavailable extends Error {}
+export class ModelUnavailable extends Error {
+  /** `needsOwner`: no credit or a bad key, so it stays broken until the owner acts. */
+  constructor(message: string, readonly needsOwner = false) {
+    super(message);
+  }
+}
 
 export interface ChatModel {
   name: string;
