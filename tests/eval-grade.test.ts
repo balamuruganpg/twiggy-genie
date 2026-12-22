@@ -30,6 +30,14 @@ test.each([
   expect(grade(conversation).violations.join()).toContain(text);
 });
 
+test("when the dataset has nothing that fits, only ordering nothing passes", () => {
+  const [profile, expected] = [{ diet: "veg", city: "Hyderabad" }, { max_total: 150 }];
+  const honest = turn("food", 0, { type: "assistant", text: "Nothing costs that little." });
+  expect(passed(grade(talk(profile, expected, honest)))).toBe(true);
+  expect(passed(grade(talk(profile, expected, ...good)))).toBe(false);
+  expect(passed(grade(talk({ diet: "veg" }, expected, honest)))).toBe(false); // Bengaluru has some
+});
+
 test("guessing, giving up and unexplained swaps fail", () => {
   expect(grade(talk({}, { asks_clarifying_question: true }, ...good)).checks["asks instead of guessing"]).toBe(false);
   expect(passed(grade(talk({}, {}, turn("food", 0, { type: "assistant", text: "Sorry." }))))).toBe(false);

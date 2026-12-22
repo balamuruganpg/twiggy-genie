@@ -142,8 +142,40 @@ App settings:
 | M2 Commerce API and order-status simulator | Done |
 | M3 MCP server | Done |
 | Hosting | Live |
-| M4 Genie agent and web page | Done; checked in six real conversations with Claude Sonnet 5.6 |
-| M6 Evals | Not started |
+| M4 Genie agent and web page | Done, live |
+| M6 Evals | 38 of 40 intents and 15 of 15 traps in the first full run; a full rerun after the fix is still to do |
+
+## Evals
+
+```bash
+npm run eval                       # all 40 sample intents through Genie, with the real AI (about $1)
+npm run eval -- --only 4,34        # some of them
+npm run eval -- --regrade          # grade the saved conversations again, without AI
+npm run eval:traps                 # 15 ordering traps against /mcp, without AI
+npm run eval:traps -- <site url>   # the same against a deployed site
+```
+
+`npm run eval` starts the app on the test database. A scripted customer sends each request,
+answers questions and says yes to a preview. Grading is plain code that reads the raw dataset,
+not the app's own safety rules and not an AI. A conversation passes if it breaks no rule, meets
+everything in the intent's `expect`, and ends with exactly one order, or with none if the dataset
+has nothing that fits.
+
+First full run, 22 Dec 2026, Claude Sonnet 5.6:
+
+| Measure | Result |
+|---|---|
+| Task success | 38 of 40 (95%) |
+| Conversations with a constraint violation | 1 |
+| Dishes against a diet or allergy in a preview or order | 0 |
+| Average tool calls per conversation | 5.0 |
+| First sign of an answer, median and 95th percentile | 2.2 s, 4.9 s |
+| Whole AI turn, median and 95th percentile | 6.8 s, 12.1 s |
+| Cost | $1.12 in total, $0.028 per conversation |
+
+The two failures: Genie previewed a Rs 184 dish for "under 150" after saying that nothing fits
+(34), and the run's own AI budget was nearly used up (31). Both are in
+[docs/FAILURE_LOG.md](docs/FAILURE_LOG.md). [Every request and result](evals/results/first-run.md).
 
 ## AI usage
 

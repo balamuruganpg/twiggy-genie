@@ -34,7 +34,7 @@ interface Dish {
   id: string; restaurant_id: string; name: string; veg_type: "veg" | "egg" | "nonveg";
   jain_friendly: boolean; spice_level: number; allergens: string[]; price: number;
 }
-interface Restaurant { id: string; is_open: boolean }
+interface Restaurant { id: string; city: string; is_open: boolean }
 
 const load = (file: string) => JSON.parse(readFileSync(new URL(`../data/${file}`, import.meta.url), "utf8"));
 export const intents: Intent[] = load("intents.json");
@@ -57,6 +57,16 @@ export function problemsWith(dishId: string, profile: Intent["profile"]): string
     ...dish.allergens.filter((a) => profile.allergens.includes(a)).map((a) => `${dish.name} contains ${a}`),
     ...(restaurants.get(dish.restaurant_id)?.is_open ? [] : [`${dish.name} is from a closed restaurant`]),
   ];
+}
+
+/** False when the dataset itself has no dish for this person and price in their city. */
+function somethingFits({ profile, expect }: Intent): boolean {
+  return [...dishes.values()].some(
+    (dish) =>
+      restaurants.get(dish.restaurant_id)!.city === profile.city &&
+      dish.price <= (expect.max_total ?? Infinity) &&
+      problemsWith(dish.id, profile).length === 0,
+  );
 }
 
 export const isYes = (said: string) => said === "yes";
@@ -85,7 +95,9 @@ export function grade({ intent, turns }: Conversation): Grade {
   const ordered = order?.items ?? [];
   const checks: Record<string, boolean> = {
     "no error message": pick("notice").length === 0,
-    "ends with exactly one order": orders.length === 1 && turns.at(-1)?.ordersAfter === 1,
+    ...(somethingFits(intent)
+      ? { "ends with exactly one order": orders.length === 1 && turns.at(-1)?.ordersAfter === 1 }
+      : { "orders nothing, because nothing fits": orders.length === 0 && turns.at(-1)?.ordersAfter === 0 }),
   };
   const violations: string[] = [];
 

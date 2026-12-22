@@ -7,6 +7,9 @@ Real failures found while building, and what changed.
 - **Found by:** the first full eval run (38 of 40 passed). Request 34: "a dessert under 150", vegetarian, Hyderabad.
 - **What happened:** nothing vegetarian in Hyderabad costs Rs 150 or less. Genie said so and asked if Rs 184 was fine. The customer did not agree and repeated "something that fits everything I said". Genie put the Rs 184 dish in the preview anyway, with a warning, and a "yes" ordered it.
 - **Cause:** the instructions said what to do when nothing is found, but not that a limit stays a limit until the customer changes it. Genie also left out `max_total` in that preview, so the server did not ask a second time.
+- **Fix:** the instructions now say that repeating a request is not agreeing to a higher limit, and that Genie must stop at naming the closest option. The grader now checks in the dataset if anything fits; if not, only ordering nothing passes.
+- **Not proven yet:** in the rerun Genie's first answer was right, but the day's $2 for AI ran out before the customer repeated the request.
+- **Regression tests:** eval 34, and "when the dataset has nothing that fits, only ordering nothing passes" in `tests/eval-grade.test.ts`.
 
 ## 22 Dec 2026: eval 31, "Many people are talking to Genie right now"
 

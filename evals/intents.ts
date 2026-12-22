@@ -6,14 +6,14 @@ import type { GenieEvent } from "../src/genie/genie.js";
 import { grade, intents, passed, type Conversation, type Grade, type Intent, type Turn } from "./grade.js";
 import { startServer } from "./local-server.js";
 
-const AT_ONCE = 8;
 const MAX_TURNS = 6;
 const argument = (name: string) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? undefined : (process.argv[at + 1] ?? "");
 };
 const only = argument("only")?.split(",").map(Number);
-const capUsd = Number(argument("cap") ?? 2);
+const capUsd = Number(argument("cap") ?? 2); // for the whole day, with everything already spent
+const atOnce = Number(argument("at-once") ?? 6);
 const saved = new URL(only ? "results/some.json" : "results/conversations.json", import.meta.url);
 
 /** What the scripted customer answers when Genie asks something or has no match. */
@@ -82,7 +82,7 @@ async function runAll(): Promise<Conversation[]> {
     const worker = async () => {
       for (let intent = queue.shift(); intent; intent = queue.shift()) done.push(await converse(server.base, intent));
     };
-    await Promise.all(Array.from({ length: AT_ONCE }, worker));
+    await Promise.all(Array.from({ length: atOnce }, worker));
   } finally {
     server.stop();
   }
