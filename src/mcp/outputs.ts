@@ -17,7 +17,7 @@ const dish = z.object({
   eta_minutes: z.number(),
   safe_for_you: z.boolean().describe("Fits this user's diet and allergies"),
   can_add: z.boolean().describe("false: add_to_cart will refuse this dish"),
-  reasons: z.array(z.string()).describe("Why the dish is not marked safe"),
+  reasons: z.array(z.string()).describe("Why the dish is not marked safe or cannot be added"),
 });
 
 export const menuOutput = z.object({

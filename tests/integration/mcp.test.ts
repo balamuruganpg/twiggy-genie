@@ -153,6 +153,16 @@ describe.concurrent("traps", () => {
     expect((await jain.call("view_cart")).data.items).toEqual([]);
   });
 
+  test("a closed restaurant's dishes are not offered as orderable", async () => {
+    const { call } = await shopper();
+    const { data } = await call("get_menu", { restaurant_id: "R013" });
+    expect(data.is_open).toBe(false);
+    for (const dish of data.dishes) {
+      expect(dish).toMatchObject({ safe_for_you: true, can_add: false });
+      expect(dish.reasons).toContain("The restaurant is closed.");
+    }
+  });
+
   test("ordering needs this user's own fresh preview, used once", async () => {
     const [me, other] = await Promise.all([shopper(), shopper()]);
     await me.call("add_to_cart", { dish_id: "D0001" });

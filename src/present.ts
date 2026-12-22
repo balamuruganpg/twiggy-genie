@@ -35,16 +35,17 @@ function presentDish(d: Dish) {
   };
 }
 
-function presentDishView(view: DishView, unverified: string[]) {
+function presentDishView(view: DishView, { restaurant, unverifiedAllergens }: RestaurantView) {
   const reasons = view.conflicts.map((c) => c.message);
+  if (!restaurant.isOpen) reasons.push("The restaurant is closed.");
   if (view.safety === "unverified") {
-    reasons.push(`Our data does not cover: ${unverified.join(", ")}. Warn the user first.`);
+    reasons.push(`Our data does not cover: ${unverifiedAllergens.join(", ")}. Warn the user first.`);
   }
   return {
     ...presentDish(view.dish),
     eta_minutes: view.etaMinutes,
     safe_for_you: view.safety === "safe",
-    can_add: view.safety !== "conflict",
+    can_add: restaurant.isOpen && view.safety !== "conflict",
     reasons,
   };
 }
@@ -55,9 +56,7 @@ export function presentMenu(view: RestaurantView, maxDishes = Infinity) {
     travel_minutes: view.travelMinutes,
     eta_is_approximate: view.etaApproximate,
     matching_dishes: view.dishes.length,
-    dishes: view.dishes
-      .slice(0, maxDishes)
-      .map((dish) => presentDishView(dish, view.unverifiedAllergens)),
+    dishes: view.dishes.slice(0, maxDishes).map((dish) => presentDishView(dish, view)),
   };
 }
 
