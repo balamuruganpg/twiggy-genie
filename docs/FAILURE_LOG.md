@@ -2,6 +2,23 @@
 
 Real failures found while building, and what changed.
 
+## 22 Dec 2026: an assistant could approve its own Rs 3,430 order
+
+- **Found by:** reviewing the repo as a strict judge and calling the tools the way a careless assistant would.
+- **What happened:** with a budget of Rs 500, the very first `place_order` call sent `approve_over_budget: true` and the order went through. Nobody had been asked.
+- **Cause:** the code checked that an approval was present, not that anyone had asked for one. The existing test only tried the polite order: refused first, then approved.
+- **Fix:** `place_order` saves the time it refused on the confirmation, and an approval counts only after that. A database check enforces the same rule.
+- **What it cannot do:** an assistant that reads the refusal and approves without asking still gets through, because the server cannot see the conversation. Genie must therefore wait for the user's yes in its own code.
+- **Regression tests:** "an approval sent before we asked does not count" in `tests/integration/orders.test.ts`, and the spending-limit trap in `tests/integration/mcp.test.ts`.
+
+## 22 Dec 2026: "shell fish" did not block shellfish
+
+- **Found by:** the same review, by trying spellings against every dish.
+- **What happened:** "shell fish" let all 191 shellfish dishes through with only a warning. "Treenuts" and "dry fruits" did the same for all 348 tree-nut dishes.
+- **Cause:** the word list had "shellfish" and "tree nuts" but not the same words split or joined.
+- **Fix:** added those spellings, Indian English words and Hindi names.
+- **Regression test:** "%s blocks every dish that lists %s" in `tests/catalog.test.ts` checks the real dataset, not only the parser.
+
 ## 21 Dec 2026: "chicken biryani" returned Butter Chicken
 
 - **Found by:** running the sample intents' requests through search and counting matches.

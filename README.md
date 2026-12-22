@@ -3,6 +3,9 @@
 Order food from any AI assistant over MCP, or from Genie, Twiggy's own web chat.
 One TypeScript service: commerce API, MCP server at `/mcp`, and the Genie web app.
 
+**Live:** https://twiggy-genie.azurewebsites.net (API and `/mcp`; the web pages are not built yet).
+Check it at [/health](https://twiggy-genie.azurewebsites.net/health).
+
 ## Setup
 
 Needs Node 22.9 or newer and a Postgres database (we use [Neon](https://neon.com)).
@@ -29,8 +32,10 @@ The log-in page is not built yet, but the log-in API works (see below).
 
 ## Getting a test token
 
+These examples use the live site. For a local copy, use `http://localhost:3000`.
+
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie.azurewebsites.net/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
@@ -44,7 +49,7 @@ The server is at `/mcp` (Streamable HTTP, stateless). Every request needs a bear
 eval token from above, or one from `POST /api/me/mcp-token` for your own account. For Claude Code:
 
 ```bash
-claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Authorization: Bearer <token>"
+claude mcp add --transport http twiggy https://twiggy-genie.azurewebsites.net/mcp --header "Authorization: Bearer <token>"
 ```
 
 | Tool | What it does |
@@ -59,6 +64,10 @@ claude mcp add --transport http twiggy http://localhost:3000/mcp --header "Autho
 | `cancel_order` | Cancel before the restaurant starts preparing |
 
 A refused call returns `isError: true` with the same error format as the API.
+Argument names are strict: a misspelt one is refused by name, not ignored.
+
+Above the budget or Rs 2,000, the first `place_order` is always refused with
+`OVER_BUDGET_NEEDS_APPROVAL`. Only after that does `approve_over_budget: true` count.
 
 ## API
 
@@ -79,6 +88,22 @@ Everything below needs a login cookie or a bearer token, except the first two ro
 
 Errors look like `{"error": {"code", "message", "hint", "details"}}`.
 
+## Hosting
+
+Azure App Service (Linux, B1, Node 22), always on, with `/health` as the health check and
+Neon Postgres in Singapore. The deploy is a zip of `dist`, `data`, `package.json` and the
+production `node_modules`, which Azure runs without unpacking. App settings:
+
+| Setting | Value |
+|---|---|
+| `DATABASE_URL` | Neon pooled string (secret: only in App Service) |
+| `NODE_ENV` | `production` |
+| `TRUST_PROXY` | `169.254.0.0/16`, Azure's internal proxy, so rate limits are per visitor |
+| `WEBSITE_RUN_FROM_PACKAGE` | `1` |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` |
+
+Run `npm run db:migrate` before deploying code that needs a new migration.
+
 ## Feature status
 
 | Feature | Status |
@@ -88,6 +113,7 @@ Errors look like `{"error": {"code", "message", "hint", "details"}}`.
 | M1 Sign-up, log-in, profile | API done, pages not started |
 | M2 Commerce API and order-status simulator | Done |
 | M3 MCP server | Done |
+| Hosting | Live |
 | M4 Genie agent | Not started |
 | M6 Evals | Not started |
 
