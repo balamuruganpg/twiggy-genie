@@ -2,6 +2,12 @@
 
 Real failures found while building, and what changed.
 
+## 22 Dec 2026: when the AI credit ran out, Genie told people to try again
+
+- **Found by:** answering Genie with the provider's own "credit used up" error, from a local stand-in.
+- **What happened:** the chat said "Genie's AI did not answer. Try again, or use Browse to order." Trying again can never help until the owner adds credit. Ordering by hand did keep working.
+- **Cause:** every refusal by the provider was treated alike, a short overload and an empty account.
+
 ## 22 Dec 2026: Genie said it was "paused until midnight" with half its money left
 
 - **Found by:** running six real conversations at the same time.
