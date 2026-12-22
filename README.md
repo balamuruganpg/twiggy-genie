@@ -91,18 +91,23 @@ Errors look like `{"error": {"code", "message", "hint", "details"}}`.
 ## Hosting
 
 Azure App Service (Linux, B1, Node 22), always on, with `/health` as the health check and
-Neon Postgres in Singapore. The deploy is a zip of `dist`, `data`, `package.json` and the
-production `node_modules`, which Azure runs without unpacking. App settings:
+Neon Postgres in Singapore. To deploy:
+
+1. `npm run db:migrate`, if the code needs a new migration
+2. `npm run package`, which bundles the app into one file and prints the path of the zip
+3. `az webapp deploy -g twiggy-genie-rg -n twiggy-genie --src-path <zip> --type zip`
+
+The site restarts, which takes about a minute. To roll back, deploy the zip of an older commit;
+the name of each zip includes its commit. Keep migrations compatible with the version before.
+
+App settings:
 
 | Setting | Value |
 |---|---|
 | `DATABASE_URL` | Neon pooled string (secret: only in App Service) |
 | `NODE_ENV` | `production` |
 | `TRUST_PROXY` | `169.254.0.0/16`, Azure's internal proxy, so rate limits are per visitor |
-| `WEBSITE_RUN_FROM_PACKAGE` | `1` |
-| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` |
-
-Run `npm run db:migrate` before deploying code that needs a new migration.
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false`: the package is already built |
 
 ## Feature status
 
