@@ -275,6 +275,8 @@ as approximate.
 
 - Search knows a fixed list of other spellings (`src/catalog/spelling.ts`), not every typing mistake. A
   guess by similarity could turn one dish into another.
+- When a city has no desserts, Genie tries dessert names one by one ("kheer", "halwa") before it says so.
+  The answer is right but slower: 7 searches in the rerun of eval 20.
 - Search results do not say when all of a restaurant's dishes are unsafe, so for "Chinese, no soy"
   Genie reads several menus. Saying it in the result would make those chats cheaper and faster.
 - The first request after a quiet time can take a few seconds. We think the database is waking up.
