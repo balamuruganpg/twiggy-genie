@@ -12,7 +12,7 @@ import {
   type CartView,
 } from "./cart.js";
 import { isUuid, loadProfile, rupees, type Context, type Profile, type Tx } from "./context.js";
-import { orderStatus, PREPARING_AFTER, statusTimeline } from "./order-status.js";
+import { orderStatus, PREPARING_AFTER, quotedDelivery, statusTimeline } from "./order-status.js";
 
 const CONFIRMATION_MINUTES = 10;
 const REVIEW_LIMIT_PAISE = 200_000; // Rs 2,000
@@ -261,7 +261,6 @@ async function findOrders({ db }: Context, userId: string, limit: number, orderI
     .orderBy(orderItems.dishId);
   return found.map(({ order, now }) => {
     const status = orderStatus(order, now);
-    const timeline = statusTimeline(order);
     return {
       id: order.id,
       status,
@@ -274,8 +273,8 @@ async function findOrders({ db }: Context, userId: string, limit: number, orderI
       deliveryAddress: order.deliveryAddress as DeliveryAddress,
       placedAt: order.placedAt,
       cancelledAt: order.cancelledAt,
-      estimatedDeliveryAt: timeline.at(-1)!.at,
-      timeline,
+      estimatedDeliveryAt: quotedDelivery(order),
+      timeline: statusTimeline(order),
       canCancel: status === "PLACED" || status === "ACCEPTED",
     };
   });

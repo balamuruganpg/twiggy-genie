@@ -120,7 +120,9 @@ export const tools: Tool[] = [
   define({
     name: "track_order",
     title: "Track order",
-    description: "Status and timeline of one order. Without order_id, the user's latest order.",
+    description:
+      "Status and timeline of one order. Without order_id, the user's latest order. This is a demo: " +
+      "the status moves faster than the quoted delivery time, and demo_note explains it.",
     input: z.strictObject({ order_id: z.string().max(100).optional().describe("From place_order") }),
     output: orderOutput,
     effect: "reads",
@@ -130,7 +132,7 @@ export const tools: Tool[] = [
     name: "cancel_order",
     title: "Cancel order",
     description:
-      "Cancel an order. Possible only until the restaurant starts preparing it, about 3 minutes " +
+      "Cancel an order. Possible only until the restaurant starts preparing it, 2 minutes " +
       "after placing. Call only when the user asks to cancel.",
     input: z.strictObject({ order_id: z.string().max(100).describe("From place_order") }),
     output: orderOutput,

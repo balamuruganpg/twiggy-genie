@@ -23,7 +23,7 @@ export function Orders() {
   const live = orders?.some(isActive) ?? false;
   useEffect(() => {
     if (!live) return;
-    const timer = setInterval(() => void load(), 15_000);
+    const timer = setInterval(() => void load(), 5_000);
     return () => clearInterval(timer);
   }, [live, load]);
 
@@ -39,11 +39,13 @@ export function Orders() {
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!orders && !problem && <p className="quiet">Loading orders…</p>}
       {orders?.length === 0 && <p>No orders yet. Tell Genie what you feel like.</p>}
+      {orders?.[0] && <p className="quiet">{orders[0].demo_note}</p>}
       {orders?.map((order) => (
         <article key={order.order_id} className="order">
           <h2>{order.restaurant.name}<span>{money(order.total)}</span></h2>
           <p className="quiet">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
           {order.cancelled_at && <p><strong>Cancelled</strong> at {clock(order.cancelled_at)}. It will not be delivered.</p>}
+          {isActive(order) && <p className="quiet">Quoted delivery: {clock(order.estimated_delivery_at)}.</p>}
           <ol className="timeline" hidden={order.cancelled_at !== null}>
             {order.timeline.map((step) => {
               const reached = new Date(step.at).getTime() <= Date.now();

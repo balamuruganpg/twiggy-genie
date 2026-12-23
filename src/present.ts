@@ -2,6 +2,7 @@
 // they always agree. Money leaves as rupees; names are snake_case like the dataset.
 import type { Dish, Restaurant } from "./catalog/load.js";
 import type { CartView } from "./domain/cart.js";
+import { DEMO_NOTE } from "./domain/order-status.js";
 import type { DeliveryAddress, OrderView, Preview } from "./domain/orders.js";
 import type { DishView, RestaurantView, SearchResult } from "./domain/search.js";
 import type { Account } from "./domain/users.js";
@@ -129,6 +130,7 @@ export function presentOrder(order: OrderView) {
     cancelled_at: order.cancelledAt?.toISOString() ?? null,
     estimated_delivery_at: order.estimatedDeliveryAt.toISOString(),
     can_cancel: order.canCancel,
+    demo_note: DEMO_NOTE,
     timeline: order.timeline.map((step) => ({ status: step.status, at: step.at.toISOString() })),
   };
 }

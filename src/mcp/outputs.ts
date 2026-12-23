@@ -104,7 +104,8 @@ export const orderOutput = z.object({
   delivery_address: address,
   placed_at: time,
   cancelled_at: time.nullable(),
-  estimated_delivery_at: time,
+  estimated_delivery_at: time.describe("The realistic time, as quoted in the preview"),
+  demo_note: z.string().describe("Why the status moves faster than the quoted time"),
   can_cancel: z.boolean(),
   timeline: z.array(z.object({ status, at: time })),
 });

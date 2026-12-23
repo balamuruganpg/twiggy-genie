@@ -257,9 +257,14 @@ describe.concurrent("tracking and cancelling", () => {
   test("status moves with time and cancelling stops at PREPARING", async () => {
     const { userId, confirmationId } = await readyToPlace();
     const { id } = await placeOrder(ctx, userId, { confirmationId });
+    await ageOrder(id, 1);
+    const accepted = await trackOrder(ctx, userId);
+    expect(accepted).toMatchObject({ id, status: "ACCEPTED", canCancel: true });
+    // The quote is the real cooking and travel time. Only the status is in a hurry.
+    const quoted = accepted.estimatedDeliveryAt.getTime() - accepted.placedAt.getTime();
+    expect(quoted).toBeGreaterThan(10 * 60_000);
+    expect(accepted.timeline.at(-1)!.at.getTime() - accepted.placedAt.getTime()).toBeLessThan(quoted);
     await ageOrder(id, 2);
-    expect(await trackOrder(ctx, userId)).toMatchObject({ id, status: "ACCEPTED", canCancel: true });
-    await ageOrder(id, 4);
     const cooking = await trackOrder(ctx, userId, id);
     expect(cooking).toMatchObject({ status: "PREPARING", canCancel: false });
     expect(await code(cancelOrder(ctx, userId, id))).toBe("CANCEL_NOT_ALLOWED");
