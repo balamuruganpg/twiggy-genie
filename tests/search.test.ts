@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
 import { loadCatalog, type Dish } from "../src/catalog/load.js";
 import { findConflicts, unverifiedAllergens } from "../src/domain/guardrails.js";
-import { getMenu, searchRestaurants, type Shopper } from "../src/domain/search.js";
+import {
+  getMenu, searchRestaurants, type SearchFilters, type SearchResult, type Shopper,
+} from "../src/domain/search.js";
+import { SPELLINGS } from "../src/catalog/spelling.js";
+import { words } from "../src/catalog/allergens.js";
 import { CITIES, type City, type Diet } from "../src/constants.js";
 
 const catalog = loadCatalog();
@@ -101,7 +105,74 @@ test("closed restaurants are listed last", () => {
 test("a restaurant that does not exist gives suggestions, not a substitute", () => {
   const found = searchRestaurants(catalog, shopper(), { query: "Spice House 7" });
   expect(found.results).toEqual([]);
-  expect(found.similarNames.map((r) => r.name)).toContain("Spice House 64");
+  expect(found.similarNames[0]!.name).toBe("Spice Junction 13");
+  expect(found.hint).toContain('called "Spice House 7"');
+  expect(found.hint).toContain("Spice Junction 13");
+});
+
+const inCity = (city: City, filters: SearchFilters, over: Partial<Shopper> = {}) =>
+  searchRestaurants(catalog, shopper({ city, ...over }), filters);
+const ids = (found: SearchResult) => found.results.flatMap((v) => v.dishes.map((d) => d.dish.id));
+
+test.each([
+  ["biriyani", "biryani"], ["Chicken Briyani", "chicken biryani"], ["dossa", "dosa"],
+  ["masala dosai", "masala dosa"], ["panner tikka", "paneer tikka"], ["pani poori", "pani puri"],
+])("%s finds the same as %s", (typed, real) => {
+  const found = ids(inCity("Mumbai", { query: typed }));
+  expect(found).toEqual(ids(inCity("Mumbai", { query: real })));
+  if (typed !== "panner tikka") expect(found.length).toBeGreaterThan(0);
+});
+
+test("spellings lead to a real word, and never replace one", () => {
+  const known = new Set(
+    [...catalog.restaurants.values()].flatMap((r) => [...words(`${r.name} ${r.cuisine}`), ...r.dishes.flatMap((d) => words(d.name))]),
+  );
+  for (const [typed, real] of SPELLINGS) {
+    expect(known, real).toContain(real);
+    expect(known, typed).not.toContain(typed);
+  }
+});
+
+test.each<[string, City, SearchFilters, string[], string[]]>([
+  // What was searched, then what the hint must say and must not say.
+  ["taste in the query", "Mumbai", { query: "spicy biryani" }, ['dishes that match "biryani"', "filters"], ["Other cities"]],
+  ["price in the query", "Mumbai", { query: "biryani under 300" }, ['dishes that match "biryani"', "filters"], ["Other cities"]],
+  ["taste in the query, food elsewhere", "Delhi", { query: "spicy biryani" }, ["Delhi has no", "Other cities that have it: Mumbai, Hyderabad, Chennai"], []],
+  ["food of another city", "Bengaluru", { query: "biryani" }, ["Bengaluru has no", "Other cities that have it: Mumbai, Hyderabad, Chennai"], []],
+  ["unknown food", "Mumbai", { query: "pizza" }, ['matches "pizza"', "spelling", "Biryani, Chinese, Healthy, Seafood, South Indian, Street Food"], ["Other cities"]],
+  ["unknown cuisine", "Mumbai", { cuisine: "Italian" }, ['no "Italian" restaurants', "Biryani, Chinese, Healthy, Seafood, South Indian, Street Food"], ["Other cities"]],
+  ["cuisine of another city", "Hyderabad", { cuisine: "Desserts", maxPricePaise: 15_000 }, ['no "Desserts" restaurants', "Biryani, Healthy, Seafood, South Indian"], []],
+  ["price too low", "Mumbai", { query: "biryani", maxPricePaise: 5_000 }, ["the maximum price"], ["spelling", "Other cities"]],
+  ["time too short", "Mumbai", { query: "dosa", maxEtaMinutes: 5 }, ["the delivery time"], ["spelling", "Other cities"]],
+  ["two limits too strict", "Mumbai", { query: "biryani", maxPricePaise: 5_000, maxEtaMinutes: 5 }, ["together"], ["spelling"]],
+  ["only meat matches", "Mumbai", { query: "mutton biryani", veg: true }, ["not vegetarian"], ["spelling"]],
+])("an empty search says why: %s", (_name, city, filters, says, never) => {
+  const found = inCity(city, filters);
+  expect(found.results).toEqual([]);
+  for (const text of says) expect(found.hint).toContain(text);
+  for (const text of never) expect(found.hint).not.toContain(text);
+  expect(found.similarNames).toEqual([]);
+});
+
+test("the hint is true: following it finds something, and a full result has none", () => {
+  expect(ids(inCity("Mumbai", { query: "biryani", minSpice: 3 })).length).toBeGreaterThan(0);
+  expect(ids(inCity("Mumbai", { query: "biryani" })).length).toBeGreaterThan(0);
+  expect(inCity("Mumbai", { query: "biryani" }).hint).toBeNull();
+});
+
+test("never suggests a restaurant in another city", () => {
+  const everyone = [...catalog.restaurants.values()];
+  const some = everyone.filter((_, i) => i % 7 === 0).map((r) => r.name); // from every city
+  for (const city of CITIES) {
+    const elsewhere = everyone.filter((r) => r.city !== city);
+    for (const query of [...some, "Spice House 7", "Biryani House", "Dosa Palace", "spicy biryani", "pizza hut"]) {
+      const { similarNames, hint } = inCity(city, { query });
+      expect(similarNames.every((r) => r.city === city)).toBe(true);
+      // Somebody may type the name of a restaurant elsewhere; then the hint only repeats it.
+      const named = elsewhere.filter((r) => r.name !== query && new RegExp(`${r.name}\\b`).test(hint ?? ""));
+      expect(named).toEqual([]);
+    }
+  }
 });
 
 test("query copes with plurals", () => {

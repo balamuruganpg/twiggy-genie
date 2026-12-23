@@ -40,7 +40,7 @@ export const tools: Tool[] = [
     description:
       "Find restaurants and dishes for this user. All filters are optional and combine with AND. " +
       "Each dish says if it is safe for the user's diet and allergies. " +
-      "If nothing is found, this city has no such food: say so, and do not pass off something else. " +
+      "If nothing is found, hint says why: tell the user, and do not pass off something else. " +
       "Example: 'spicy veg biryani under 300' is query=biryani, veg=true, min_spice=3, max_price=300.",
     input: searchInput,
     output: searchOutput,

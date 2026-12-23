@@ -68,6 +68,7 @@ export function presentSearch(result: SearchResult) {
     restaurants: result.results.map((view) => presentMenu(view, 5)),
     similar_names: result.similarNames.map((r) => ({ id: r.id, name: r.name, city: r.city })),
     available_in_cities: result.availableInCities,
+    hint: result.hint,
   };
 }
 
@@ -129,8 +130,8 @@ export function presentOrder(order: OrderView) {
     placed_at: order.placedAt.toISOString(),
     cancelled_at: order.cancelledAt?.toISOString() ?? null,
     estimated_delivery_at: order.estimatedDeliveryAt.toISOString(),
-    can_cancel: order.canCancel,
     demo_note: DEMO_NOTE,
+    can_cancel: order.canCancel,
     timeline: order.timeline.map((step) => ({ status: step.status, at: step.at.toISOString() })),
   };
 }

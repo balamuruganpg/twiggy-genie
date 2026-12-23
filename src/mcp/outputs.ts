@@ -43,10 +43,14 @@ export const searchOutput = z.object({
   restaurants: z.array(menuOutput).describe("At most 5 dishes each; get_menu has the rest"),
   similar_names: z
     .array(z.object({ id: z.string(), name: z.string(), city: z.string() }))
-    .describe("Only when nothing matched. Suggest these; do not pick one silently"),
+    .describe("Only when no restaurant has that name: close names in the same city. Suggest these; do not pick one silently"),
   available_in_cities: z
     .array(z.string())
-    .describe("Only when nothing matched: other cities that do have it"),
+    .describe("Only when this city does not have that food at all: other cities that do"),
+  hint: z
+    .string()
+    .nullable()
+    .describe("Only when nothing matched: why, and what to try. Ask the user before changing a limit they gave"),
 });
 
 const line = z.object({

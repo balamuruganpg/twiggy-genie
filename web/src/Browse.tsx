@@ -35,12 +35,7 @@ export function Browse({ account, cart, setQuantity }: {
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!found && !problem && <p className="quiet">Loading restaurants…</p>}
       {found?.restaurants.length === 0 && (
-        <p>
-          Nothing matches.{" "}
-          {found.similar_names.length > 0 && `Similar names: ${found.similar_names.map((r) => r.name).join(", ")}. `}
-          {found.available_in_cities.length > 0 && `Available in ${found.available_in_cities.join(", ")}. `}
-          Try fewer filters.
-        </p>
+        <p>{found.hint}</p>
       )}
       {found?.restaurants.map((r) => <Restaurant key={r.id} found={r} cart={cart} setQuantity={setQuantity} />)}
     </section>
