@@ -170,6 +170,18 @@ describe("the yes step", () => {
     expect(await u.orderCount()).toBe(1);
   });
 
+  test("the budget in the profile does not stop a preview, but a limit in the message does", async () => {
+    const u = await newUser({ budget: 100 });
+    expect(pendingOf(await u.say("get me this", calls(add(), preview())))).toBeTruthy();
+    expect(JSON.stringify(requests.at(-1)!.history)).toContain("a guide, not a limit): Rs 100");
+    const limited = await u.say("only if it is under 100", calls(call("preview_order", { max_total: 100 })), { text: "It costs more." });
+    expect(types(limited)).not.toContain("preview");
+    expect(JSON.stringify(limited)).toContain("OVER_MAX_TOTAL");
+    // The first preview is still on screen, but a typed yes no longer means that one.
+    await u.say("yes", { text: "Yes to what?" });
+    expect(await u.orderCount()).toBe(0);
+  });
+
   test("a preview of an older cart, or an expired one, gives a new preview instead", async () => {
     const u = await newUser();
     const { confirmation_id } = pendingOf(await u.say("get me this", calls(add(), preview())))!;

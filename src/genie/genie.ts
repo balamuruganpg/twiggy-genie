@@ -254,7 +254,7 @@ export function createGenie({ ctx: baseCtx, model, budget, log }: Deps) {
       "<state>",
       `Time in India: ${time}`,
       `User: diet ${profile.diet}; allergies: ${profile.allergens.join(", ") || "none"}; ` +
-        `budget per order: ${profile.budgetPaise === null ? "none" : rupees(profile.budgetPaise)}; ` +
+        `usual budget per order (a guide, not a limit): ${profile.budgetPaise === null ? "none" : rupees(profile.budgetPaise)}; ` +
         `delivery city: ${profile.city}`,
       `Cuisines open in ${profile.city}: ${cuisines.join(", ")}`,
       cart.restaurant
