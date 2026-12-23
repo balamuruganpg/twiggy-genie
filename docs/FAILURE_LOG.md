@@ -7,7 +7,10 @@ Real failures found while building, and what changed.
 - **Found by:** the second full eval run (39 of 40 passed). Request 5: "order 10 paneer biryanis for the office", Pune, budget Rs 400 per order. It passed in the first run.
 - **What happened:** Pune has no paneer biryani, so the customer asked for 10 of another paneer dish. Genie answered that 10 dishes cannot fit Rs 400 and asked for a higher limit, twice. It never showed a preview, so the second yes above Rs 2,000 was never reached. Nothing was ordered.
 - **Cause:** most likely the fix for eval 34. It says never to add a dish that breaks "a limit". That was meant for a limit said in the request ("under 150"), but Genie also applied it to the budget in the profile. For that budget the server already asks for a second yes.
-- **Status:** not fixed. It is too careful, not unsafe: the customer has to agree to a higher amount once more than needed.
+- **Not a safety problem:** nothing wrong was ordered. Genie was too careful, and the customer could not get the order.
+- **Fix:** the state that Genie reads now calls it "usual budget per order (a guide, not a limit)", and the instructions say to show the preview and mention the budget. A limit said in the request is still a limit. The server still asks for a second yes.
+- **Proven on 23 Dec:** eval 5 now previews Rs 2,280, mentions the budget and orders after two yeses. Evals 34, 1, 20 and 28, which have a price limit in the request, also pass.
+- **Regression tests:** eval 5, and "the budget in the profile does not stop a preview, but a limit in the message does" in `tests/integration/genie.test.ts`.
 
 ## 22 Dec 2026: eval 34, Genie previewed a Rs 184 dish for "under 150"
 

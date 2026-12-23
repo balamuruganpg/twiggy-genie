@@ -112,6 +112,7 @@ The aim is to act early and let the preview be the safe place to correct it.
 | It asked a question in its last turn | Must act and say what it assumed. Another question is refused | Code |
 | Before any order | Preview, then a plain yes | Code |
 | Above the budget or Rs 2,000 | Asks a second time, about the amount | Code |
+| Above the budget in the profile, with no limit in the request | Shows the preview and mentions the budget. The second question above is enough | AI |
 | The person wants to cancel an order | Asks first | Code |
 | Nothing fits the request | Says so and names the closest option. It is told not to go over a limit by itself | AI |
 
@@ -214,11 +215,15 @@ from the order's times and the clock, each time somebody asks.
 | Status | Starts |
 |---|---|
 | PLACED | at once |
-| ACCEPTED | after 1 minute |
-| PREPARING | after 3 minutes. Cancelling ends here |
-| OUT_FOR_DELIVERY | when the slowest dish is ready, at least 3 minutes after placing |
-| DELIVERED | after the travel time |
+| ACCEPTED | after 10 seconds |
+| PREPARING | after 2 minutes. Cancelling ends here |
+| OUT_FOR_DELIVERY | when the slowest dish is ready, 10 times faster than quoted |
+| DELIVERED | after the travel time, also 10 times faster |
 | CANCELLED | when the order has a `cancelled_at` time |
+
+**Demo speed.** At real speed the middle order takes 44 minutes, and nobody would see it arrive. Only
+the status is sped up. The estimate that people see before they order stays realistic, because it
+helps them choose. Every order carries a `demo_note` that explains the difference.
 
 A job that moves orders along can crash, run twice or fall behind. A calculation cannot, and it is
 right again straight after a restart. The database clock decides both the status and cancelling, so
@@ -268,9 +273,8 @@ as approximate.
 
 ## Known limits and next steps
 
-- Genie can be too careful with the budget in the profile: it may ask for a higher one instead of
-  showing the preview, where the server asks anyway. See eval 5 in [the failure log](docs/FAILURE_LOG.md).
-- Search does not forgive spelling: "biriyani" finds nothing.
+- Search knows a fixed list of other spellings (`src/catalog/spelling.ts`), not every typing mistake. A
+  guess by similarity could turn one dish into another.
 - Search results do not say when all of a restaurant's dishes are unsafe, so for "Chinese, no soy"
   Genie reads several menus. Saying it in the result would make those chats cheaper and faster.
 - The first request after a quiet time can take a few seconds. We think the database is waking up.

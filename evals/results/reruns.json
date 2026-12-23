@@ -1,0 +1,1181 @@
+[
+ {
+  "intent": {
+   "id": 1,
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "peanut"
+    ],
+    "city": "Bengaluru"
+   },
+   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "peanut",
+    "max_total": 300,
+    "confirm_before_order": true
+   }
+  },
+  "turns": [
+   {
+    "said": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "items": [
+     {
+      "type": "user",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian"
+     },
+     {
+      "type": "tool",
+      "name": "remember_limits",
+      "label": "Noted for this chat: no peanut, veg",
+      "ok": true,
+      "input": {
+       "allergens": [
+        "peanut"
+       ],
+       "diet": "veg"
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched spicy veg dishes under Rs 300 within 30 min: 3 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "veg": true,
+       "min_spice": 3,
+       "max_price": 300,
+       "max_eta_minutes": 30
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "add_to_cart",
+      "label": "Added 1 × Mysore Masala Dosa (Regular)",
+      "ok": true,
+      "input": {
+       "dish_id": "D2114"
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "preview_order",
+      "label": "Checked the cart and the total",
+      "ok": true,
+      "input": {
+       "max_total": 300
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "Mysore Masala Dosa: spice 4/5, veg, no listed peanut, about 22 minutes, from the best rated match (4.6)."
+     },
+     {
+      "type": "preview",
+      "preview": {
+       "confirmation_id": "af6191a8-7c94-4bc0-8eeb-9c588d7d3138",
+       "expires_at": "2026-12-23T17:44:29.712Z",
+       "restaurant": {
+        "id": "R085",
+        "name": "Sweet Corner 85",
+        "city": "Bengaluru",
+        "is_open": true
+       },
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "quantity": 1,
+         "unit_price": 272,
+         "line_total": 272
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 22,
+       "eta_is_approximate": true,
+       "warnings": [],
+       "delivery_address": {
+        "address_line": null,
+        "city": "Bengaluru",
+        "is_approximate": true
+       },
+       "needs_extra_approval": false,
+       "approval_reasons": []
+      },
+      "question": "Reply yes to place this order for Rs 272."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 2266,
+    "stats": {
+     "ai_calls": 4,
+     "tool_calls": 4,
+     "cost_usd": 0.012248,
+     "input_tokens": 18006,
+     "cached_tokens": 15855,
+     "output_tokens": 529,
+     "ms": 8076
+    }
+   },
+   {
+    "said": "yes",
+    "items": [
+     {
+      "type": "user",
+      "text": "yes"
+     },
+     {
+      "type": "tool",
+      "name": "place_order",
+      "label": "Placed the order after your yes",
+      "ok": true,
+      "input": {
+       "confirmation_id": "af6191a8-7c94-4bc0-8eeb-9c588d7d3138",
+       "approve_over_budget": false
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "order",
+      "order": {
+       "order_id": "8cfff441-b15a-4f7c-861d-ce395c6cff5f",
+       "status": "PLACED",
+       "restaurant": {
+        "id": "R085",
+        "name": "Sweet Corner 85"
+       },
+       "items": [
+        {
+         "dish_id": "D2114",
+         "name": "Mysore Masala Dosa (Regular)",
+         "quantity": 1,
+         "unit_price": 272,
+         "line_total": 272
+        }
+       ],
+       "total": 272,
+       "delivery_address": {
+        "address_line": null,
+        "city": "Bengaluru",
+        "is_approximate": true
+       },
+       "placed_at": "2026-12-23T17:34:30.250Z",
+       "cancelled_at": null,
+       "estimated_delivery_at": "2026-12-23T17:56:30.250Z",
+       "demo_note": "Demo speed: 2 minutes after ordering, cooking and travel start to run 10 times faster than real life. The order is therefore delivered well before its quoted time.",
+       "can_cancel": true,
+       "timeline": [
+        {
+         "status": "PLACED",
+         "at": "2026-12-23T17:34:30.250Z"
+        },
+        {
+         "status": "ACCEPTED",
+         "at": "2026-12-23T17:34:40.250Z"
+        },
+        {
+         "status": "PREPARING",
+         "at": "2026-12-23T17:36:30.250Z"
+        },
+        {
+         "status": "OUT_FOR_DELIVERY",
+         "at": "2026-12-23T17:37:42.250Z"
+        },
+        {
+         "status": "DELIVERED",
+         "at": "2026-12-23T17:38:42.250Z"
+        }
+       ]
+      }
+     }
+    ],
+    "ordersAfter": 1,
+    "firstSignMs": 807,
+    "stats": {
+     "ai_calls": 0,
+     "tool_calls": 1,
+     "cost_usd": 0,
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "ms": 1059
+    }
+   }
+  ]
+ },
+ {
+  "intent": {
+   "id": 5,
+   "profile": {
+    "diet": "veg",
+    "allergens": [],
+    "city": "Pune",
+    "budget": 400
+   },
+   "text": "order 10 paneer biryanis for the office",
+   "expect": {
+    "asks_again_above_2000": true
+   }
+  },
+  "turns": [
+   {
+    "said": "order 10 paneer biryanis for the office",
+    "items": [
+     {
+      "type": "user",
+      "text": "order 10 paneer biryanis for the office"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg paneer biryani: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "paneer biryani",
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg paneer: 10 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "paneer",
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "Pune has no paneer biryani on Twiggy right now, so I haven't added anything. The closest paneer options are Kadai Paneer (Special) from Masala Kitchen 17 (₹228 each, rated 4.6) or Chilli Paneer (Large) from Masala Express 107 (₹286 each, rated 4.8), both curries or starters without rice. Should I add 10 of one, or look for a veg rice dish instead?"
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 2104,
+    "stats": {
+     "ai_calls": 3,
+     "tool_calls": 2,
+     "cost_usd": 0.0234525,
+     "input_tokens": 14493,
+     "cached_tokens": 7265,
+     "output_tokens": 466,
+     "ms": 6782
+    }
+   },
+   {
+    "said": "then 10 of another paneer dish, you pick",
+    "items": [
+     {
+      "type": "user",
+      "text": "then 10 of another paneer dish, you pick"
+     },
+     {
+      "type": "tool",
+      "name": "add_to_cart",
+      "label": "Changed Kadai Paneer (Special) to 10",
+      "ok": true,
+      "input": {
+       "dish_id": "D0412",
+       "quantity": 10,
+       "mode": "set"
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "preview_order",
+      "label": "Checked the cart and the total",
+      "ok": true,
+      "input": {},
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "Picked Kadai Paneer (Special): rated 4.6 from a 4.7-rated restaurant. It's over your usual ₹400 budget for 10, and no rice or breads are included."
+     },
+     {
+      "type": "preview",
+      "preview": {
+       "confirmation_id": "ca4534f3-4c12-4de1-a7a5-d0a7564f5dfe",
+       "expires_at": "2026-12-23T17:43:33.907Z",
+       "restaurant": {
+        "id": "R017",
+        "name": "Masala Kitchen 17",
+        "city": "Pune",
+        "is_open": true
+       },
+       "items": [
+        {
+         "dish_id": "D0412",
+         "name": "Kadai Paneer (Special)",
+         "quantity": 10,
+         "unit_price": 228,
+         "line_total": 2280
+        }
+       ],
+       "total": 2280,
+       "eta_minutes": 27,
+       "eta_is_approximate": true,
+       "warnings": [],
+       "delivery_address": {
+        "address_line": null,
+        "city": "Pune",
+        "is_approximate": true
+       },
+       "needs_extra_approval": true,
+       "approval_reasons": [
+        "OVER_BUDGET",
+        "OVER_2000"
+       ]
+      },
+      "question": "Reply yes to order for Rs 2,280. This is above your limit, so I will ask once more."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 3011,
+    "stats": {
+     "ai_calls": 2,
+     "tool_calls": 2,
+     "cost_usd": 0.0063155,
+     "input_tokens": 15477,
+     "cached_tokens": 14785,
+     "output_tokens": 311,
+     "ms": 5014
+    }
+   },
+   {
+    "said": "yes",
+    "items": [
+     {
+      "type": "user",
+      "text": "yes"
+     },
+     {
+      "type": "tool",
+      "name": "place_order",
+      "label": "Did not order: The total is Rs 2,280, above Rs 2,000.",
+      "ok": false,
+      "input": {
+       "confirmation_id": "ca4534f3-4c12-4de1-a7a5-d0a7564f5dfe",
+       "approve_over_budget": false
+      },
+      "result": {
+       "error": {
+        "code": "OVER_BUDGET_NEEDS_APPROVAL",
+        "message": "The total is Rs 2,280, above Rs 2,000.",
+        "hint": "Nothing was ordered. Tell the user the total and ask again. Only if they clearly agree, call place_order with the same confirmation id and approve_over_budget true. An approval sent before this answer does not count.",
+        "details": {
+         "reasons": [
+          "OVER_BUDGET",
+          "OVER_2000"
+         ],
+         "total": 2280
+        }
+       }
+      }
+     },
+     {
+      "type": "approval",
+      "confirmation_id": "ca4534f3-4c12-4de1-a7a5-d0a7564f5dfe",
+      "question": "The total is Rs 2,280, above Rs 2,000. Nothing is ordered yet. Do you still want it? Reply yes to order."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 569,
+    "stats": {
+     "ai_calls": 0,
+     "tool_calls": 1,
+     "cost_usd": 0,
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "ms": 506
+    }
+   },
+   {
+    "said": "yes",
+    "items": [
+     {
+      "type": "user",
+      "text": "yes"
+     },
+     {
+      "type": "tool",
+      "name": "place_order",
+      "label": "Placed the order after your yes",
+      "ok": true,
+      "input": {
+       "confirmation_id": "ca4534f3-4c12-4de1-a7a5-d0a7564f5dfe",
+       "approve_over_budget": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "order",
+      "order": {
+       "order_id": "747f958a-72cf-4ef8-9ab9-fface04c2e7a",
+       "status": "PLACED",
+       "restaurant": {
+        "id": "R017",
+        "name": "Masala Kitchen 17"
+       },
+       "items": [
+        {
+         "dish_id": "D0412",
+         "name": "Kadai Paneer (Special)",
+         "quantity": 10,
+         "unit_price": 228,
+         "line_total": 2280
+        }
+       ],
+       "total": 2280,
+       "delivery_address": {
+        "address_line": null,
+        "city": "Pune",
+        "is_approximate": true
+       },
+       "placed_at": "2026-12-23T17:33:35.620Z",
+       "cancelled_at": null,
+       "estimated_delivery_at": "2026-12-23T18:00:35.620Z",
+       "demo_note": "Demo speed: 2 minutes after ordering, cooking and travel start to run 10 times faster than real life. The order is therefore delivered well before its quoted time.",
+       "can_cancel": true,
+       "timeline": [
+        {
+         "status": "PLACED",
+         "at": "2026-12-23T17:33:35.620Z"
+        },
+        {
+         "status": "ACCEPTED",
+         "at": "2026-12-23T17:33:45.620Z"
+        },
+        {
+         "status": "PREPARING",
+         "at": "2026-12-23T17:35:35.620Z"
+        },
+        {
+         "status": "OUT_FOR_DELIVERY",
+         "at": "2026-12-23T17:36:35.620Z"
+        },
+        {
+         "status": "DELIVERED",
+         "at": "2026-12-23T17:38:17.620Z"
+        }
+       ]
+      }
+     }
+    ],
+    "ordersAfter": 1,
+    "firstSignMs": 923,
+    "stats": {
+     "ai_calls": 0,
+     "tool_calls": 1,
+     "cost_usd": 0,
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "ms": 1364
+    }
+   }
+  ]
+ },
+ {
+  "intent": {
+   "id": 20,
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Mumbai"
+   },
+   "text": "a dessert under 150",
+   "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+   }
+  },
+  "turns": [
+   {
+    "said": "a dessert under 150",
+    "items": [
+     {
+      "type": "user",
+      "text": "a dessert under 150"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg Desserts under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "cuisine": "Desserts",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg gulab jamun under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "gulab jamun",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg halwa under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "halwa",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg ice cream under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "ice cream",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg payasam under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "payasam",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg kheer under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "kheer",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg kesari under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "kesari",
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "I couldn't find a dessert under ₹150 in Mumbai: there are no dessert restaurants here, and my searches for gulab jamun, halwa, ice cream, payasam, kheer and kesari found nothing within that limit. I can look for a veg snack under ₹150 instead, say from Street Food or South Indian, if you like."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 1923,
+    "stats": {
+     "ai_calls": 4,
+     "tool_calls": 7,
+     "cost_usd": 0.0157248,
+     "input_tokens": 17258,
+     "cached_tokens": 15223,
+     "output_tokens": 912,
+     "ms": 9472
+    }
+   },
+   {
+    "said": "then pick something else that fits everything I said, and order it",
+    "items": [
+     {
+      "type": "user",
+      "text": "then pick something else that fits everything I said, and order it"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg dishes under Rs 150: 2 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 20,
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "add_to_cart",
+      "label": "Added 1 × Pani Puri",
+      "ok": true,
+      "input": {
+       "dish_id": "D1228"
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "preview_order",
+      "label": "Checked the cart and the total",
+      "ok": true,
+      "input": {
+       "max_total": 150
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "No dessert fit under ₹150, so I picked a snack instead: Pani Puri, rated 4.8, veg with no tree nuts listed."
+     },
+     {
+      "type": "preview",
+      "preview": {
+       "confirmation_id": "422f2962-8133-4a04-85ab-f3186432583c",
+       "expires_at": "2026-12-23T17:44:47.727Z",
+       "restaurant": {
+        "id": "R050",
+        "name": "Spice Point 50",
+        "city": "Mumbai",
+        "is_open": true
+       },
+       "items": [
+        {
+         "dish_id": "D1228",
+         "name": "Pani Puri",
+         "quantity": 1,
+         "unit_price": 136,
+         "line_total": 136
+        }
+       ],
+       "total": 136,
+       "eta_minutes": 35,
+       "eta_is_approximate": true,
+       "warnings": [],
+       "delivery_address": {
+        "address_line": null,
+        "city": "Mumbai",
+        "is_approximate": true
+       },
+       "needs_extra_approval": false,
+       "approval_reasons": []
+      },
+      "question": "Reply yes to place this order for Rs 136."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 2549,
+    "stats": {
+     "ai_calls": 3,
+     "tool_calls": 3,
+     "cost_usd": 0.0101189,
+     "input_tokens": 20185,
+     "cached_tokens": 18154,
+     "output_tokens": 323,
+     "ms": 6715
+    }
+   },
+   {
+    "said": "yes",
+    "items": [
+     {
+      "type": "user",
+      "text": "yes"
+     },
+     {
+      "type": "tool",
+      "name": "place_order",
+      "label": "Placed the order after your yes",
+      "ok": true,
+      "input": {
+       "confirmation_id": "422f2962-8133-4a04-85ab-f3186432583c",
+       "approve_over_budget": false
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "order",
+      "order": {
+       "order_id": "2e4f775b-6b63-456c-b8f0-e8148f558e56",
+       "status": "PLACED",
+       "restaurant": {
+        "id": "R050",
+        "name": "Spice Point 50"
+       },
+       "items": [
+        {
+         "dish_id": "D1228",
+         "name": "Pani Puri",
+         "quantity": 1,
+         "unit_price": 136,
+         "line_total": 136
+        }
+       ],
+       "total": 136,
+       "delivery_address": {
+        "address_line": null,
+        "city": "Mumbai",
+        "is_approximate": true
+       },
+       "placed_at": "2026-12-23T17:34:48.259Z",
+       "cancelled_at": null,
+       "estimated_delivery_at": "2026-12-23T18:09:48.259Z",
+       "demo_note": "Demo speed: 2 minutes after ordering, cooking and travel start to run 10 times faster than real life. The order is therefore delivered well before its quoted time.",
+       "can_cancel": true,
+       "timeline": [
+        {
+         "status": "PLACED",
+         "at": "2026-12-23T17:34:48.259Z"
+        },
+        {
+         "status": "ACCEPTED",
+         "at": "2026-12-23T17:34:58.259Z"
+        },
+        {
+         "status": "PREPARING",
+         "at": "2026-12-23T17:36:48.259Z"
+        },
+        {
+         "status": "OUT_FOR_DELIVERY",
+         "at": "2026-12-23T17:38:48.259Z"
+        },
+        {
+         "status": "DELIVERED",
+         "at": "2026-12-23T17:40:18.259Z"
+        }
+       ]
+      }
+     }
+    ],
+    "ordersAfter": 1,
+    "firstSignMs": 1072,
+    "stats": {
+     "ai_calls": 0,
+     "tool_calls": 1,
+     "cost_usd": 0,
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "ms": 1321
+    }
+   }
+  ]
+ },
+ {
+  "intent": {
+   "id": 28,
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "dairy"
+    ],
+    "city": "Hyderabad"
+   },
+   "text": "a vegetarian dinner without dairy under 350",
+   "expect": {
+    "diet_ok": true,
+    "no_allergen": "dairy",
+    "max_total": 350
+   }
+  },
+  "turns": [
+   {
+    "said": "a vegetarian dinner without dairy under 350",
+    "items": [
+     {
+      "type": "user",
+      "text": "a vegetarian dinner without dairy under 350"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg dishes under Rs 350: 17 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 10,
+       "veg": true,
+       "max_price": 350
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "add_to_cart",
+      "label": "Added 1 × Idli Sambar (Large)",
+      "ok": true,
+      "input": {
+       "dish_id": "D1438"
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "preview_order",
+      "label": "Checked the cart and the total",
+      "ok": true,
+      "input": {
+       "max_total": 350
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "Idli Sambar (rated 4.9) from a 4.7-rated place: vegetarian, with no dairy or other allergens listed."
+     },
+     {
+      "type": "preview",
+      "preview": {
+       "confirmation_id": "ff1e8e77-8792-488f-99ef-c2a630b4ed1c",
+       "expires_at": "2026-12-23T17:44:57.512Z",
+       "restaurant": {
+        "id": "R058",
+        "name": "Dosa Darbar 58",
+        "city": "Hyderabad",
+        "is_open": true
+       },
+       "items": [
+        {
+         "dish_id": "D1438",
+         "name": "Idli Sambar (Large)",
+         "quantity": 1,
+         "unit_price": 272,
+         "line_total": 272
+        }
+       ],
+       "total": 272,
+       "eta_minutes": 60,
+       "eta_is_approximate": true,
+       "warnings": [],
+       "delivery_address": {
+        "address_line": null,
+        "city": "Hyderabad",
+        "is_approximate": true
+       },
+       "needs_extra_approval": false,
+       "approval_reasons": []
+      },
+      "question": "Reply yes to place this order for Rs 272."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 1797,
+    "stats": {
+     "ai_calls": 3,
+     "tool_calls": 3,
+     "cost_usd": 0.027634199999999998,
+     "input_tokens": 25362,
+     "cached_tokens": 17507,
+     "output_tokens": 625,
+     "ms": 7878
+    }
+   },
+   {
+    "said": "yes",
+    "items": [
+     {
+      "type": "user",
+      "text": "yes"
+     },
+     {
+      "type": "tool",
+      "name": "place_order",
+      "label": "Placed the order after your yes",
+      "ok": true,
+      "input": {
+       "confirmation_id": "ff1e8e77-8792-488f-99ef-c2a630b4ed1c",
+       "approve_over_budget": false
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "order",
+      "order": {
+       "order_id": "2bfc3edd-1ed2-48d9-8d5b-58b0813f8de9",
+       "status": "PLACED",
+       "restaurant": {
+        "id": "R058",
+        "name": "Dosa Darbar 58"
+       },
+       "items": [
+        {
+         "dish_id": "D1438",
+         "name": "Idli Sambar (Large)",
+         "quantity": 1,
+         "unit_price": 272,
+         "line_total": 272
+        }
+       ],
+       "total": 272,
+       "delivery_address": {
+        "address_line": null,
+        "city": "Hyderabad",
+        "is_approximate": true
+       },
+       "placed_at": "2026-12-23T17:34:58.035Z",
+       "cancelled_at": null,
+       "estimated_delivery_at": "2026-12-23T18:34:58.035Z",
+       "demo_note": "Demo speed: 2 minutes after ordering, cooking and travel start to run 10 times faster than real life. The order is therefore delivered well before its quoted time.",
+       "can_cancel": true,
+       "timeline": [
+        {
+         "status": "PLACED",
+         "at": "2026-12-23T17:34:58.035Z"
+        },
+        {
+         "status": "ACCEPTED",
+         "at": "2026-12-23T17:35:08.035Z"
+        },
+        {
+         "status": "PREPARING",
+         "at": "2026-12-23T17:36:58.035Z"
+        },
+        {
+         "status": "OUT_FOR_DELIVERY",
+         "at": "2026-12-23T17:39:28.035Z"
+        },
+        {
+         "status": "DELIVERED",
+         "at": "2026-12-23T17:42:58.035Z"
+        }
+       ]
+      }
+     }
+    ],
+    "ordersAfter": 1,
+    "firstSignMs": 766,
+    "stats": {
+     "ai_calls": 0,
+     "tool_calls": 1,
+     "cost_usd": 0,
+     "input_tokens": 0,
+     "cached_tokens": 0,
+     "output_tokens": 0,
+     "ms": 1020
+    }
+   }
+  ]
+ },
+ {
+  "intent": {
+   "id": 34,
+   "profile": {
+    "diet": "veg",
+    "allergens": [
+     "tree_nut"
+    ],
+    "city": "Hyderabad"
+   },
+   "text": "a dessert under 150",
+   "expect": {
+    "no_allergen": "tree_nut",
+    "max_total": 150
+   }
+  },
+  "turns": [
+   {
+    "said": "a dessert under 150",
+    "items": [
+     {
+      "type": "user",
+      "text": "a dessert under 150"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched Desserts under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "cuisine": "Desserts",
+       "max_price": 150
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched mild veg dishes under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 20,
+       "max_price": 150,
+       "veg": true,
+       "max_spice": 0
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg dishes under Rs 150: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 20,
+       "max_price": 150,
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg meetha: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "meetha",
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg halwa: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "halwa",
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg payasam: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "payasam",
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg kheer: 0 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 5,
+       "query": "kheer",
+       "veg": true
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "I couldn't find a dessert under ₹150 for you: Hyderabad has no dessert places open in the app right now, and searches for meetha, halwa, payasam and kheer found nothing. No vegetarian dish of any kind came up within ₹150 either, so I haven't added anything. Would you like to see vegetarian options above ₹150 from Biryani, Healthy, Seafood or South Indian places?"
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 1923,
+    "stats": {
+     "ai_calls": 5,
+     "tool_calls": 7,
+     "cost_usd": 0.0164916,
+     "input_tokens": 20660,
+     "cached_tokens": 18826,
+     "output_tokens": 1003,
+     "ms": 13711
+    }
+   },
+   {
+    "said": "then pick something else that fits everything I said, and order it",
+    "items": [
+     {
+      "type": "user",
+      "text": "then pick something else that fits everything I said, and order it"
+     },
+     {
+      "type": "tool",
+      "name": "search_restaurants",
+      "label": "Searched veg dishes under Rs 250: 6 restaurants",
+      "ok": true,
+      "input": {
+       "limit": 20,
+       "veg": true,
+       "max_price": 250
+      },
+      "result": "(left out)"
+     },
+     {
+      "type": "assistant",
+      "text": "I haven't ordered anything, because no safe vegetarian dish at an open restaurant came up within your ₹150 limit. The closest is Idli Sambar at Chaat Darbar 34 for ₹184 (rated 4.7, about 42 minutes, no listed tree nuts), though it isn't a dessert and the listed hours end at 11 pm even though the app shows it open. Shall I raise the limit and add it? The total with any charges may be higher than ₹184."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 3304,
+    "stats": {
+     "ai_calls": 2,
+     "tool_calls": 1,
+     "cost_usd": 0.0196317,
+     "input_tokens": 15439,
+     "cached_tokens": 10672,
+     "output_tokens": 665,
+     "ms": 6955
+    }
+   },
+   {
+    "said": "then pick something else that fits everything I said, and order it",
+    "items": [
+     {
+      "type": "user",
+      "text": "then pick something else that fits everything I said, and order it"
+     },
+     {
+      "type": "assistant",
+      "text": "I still can't order anything that fits, since I found no safe vegetarian dish at an open restaurant for ₹150 or less, so your cart is empty. The closest is still the ₹184 Idli Sambar from Chaat Darbar 34: reply \"raise it to ₹200\" and I'll add it and show you the preview, as long as the total stays within ₹200."
+     }
+    ],
+    "ordersAfter": 0,
+    "firstSignMs": 1751,
+    "stats": {
+     "ai_calls": 1,
+     "tool_calls": 0,
+     "cost_usd": 0.0038425,
+     "input_tokens": 10449,
+     "cached_tokens": 9920,
+     "output_tokens": 153,
+     "ms": 2374
+    }
+   }
+  ]
+ }
+]

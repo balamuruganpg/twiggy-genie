@@ -85,14 +85,32 @@ claude mcp add --transport http twiggy https://twiggy-genie.azurewebsites.net/mc
 | `view_cart` | Items, total, delivery estimate |
 | `preview_order` | Check everything and get a confirmation id |
 | `place_order` | Order; needs the confirmation id, and approval above the budget or Rs 2,000 |
-| `track_order` | Status of one order, or the latest |
-| `cancel_order` | Cancel before the restaurant starts preparing |
+| `track_order` | Status of one order, or the latest. The status runs at [demo speed](#demo-speed) |
+| `cancel_order` | Cancel before the restaurant starts preparing, 2 minutes after ordering |
+
+When a search finds nothing, `hint` says why and what to try: the food is not sold in this city, a
+limit is too strict, or the word is unknown. Common spellings such as "biriyani" and "dossa" work.
 
 A refused call returns `isError: true` with the same error format as the API.
 Argument names are strict: a misspelt one is refused by name, not ignored.
 
 Above the budget or Rs 2,000, the first `place_order` is always refused with
 `OVER_BUDGET_NEEDS_APPROVAL`. Only after that does `approve_over_budget: true` count.
+
+### Demo speed
+
+A real delivery takes 16 to 78 minutes with this dataset, too long to watch. So the **status** of an
+order runs faster than its **quoted delivery time**, which stays realistic:
+
+| Status | Starts |
+|---|---|
+| PLACED | At once |
+| ACCEPTED | After 10 seconds |
+| PREPARING | After 2 minutes. Until then the order can be cancelled |
+| OUT_FOR_DELIVERY | After the cooking time, 10 times faster |
+| DELIVERED | After the travel time, 10 times faster: 4 to 10 minutes after ordering |
+
+`track_order` explains this in `demo_note`, and the Orders page shows the same text.
 
 ## API
 
@@ -153,7 +171,7 @@ App settings:
 | M6 Evals | Done: 39 of 40 intents in the latest full run (38 in the first), and 15 of 15 traps |
 | Streaming replies with a visible tool trace | Done, live |
 | Hinglish | Works in the conversations we tried ("haan" counts as yes); not part of the evals |
-| Order tracking | On the Orders page, which refreshes itself; not pushed into the chat |
+| Order tracking | On the Orders page, which refreshes itself and runs at [demo speed](#demo-speed); not pushed into the chat |
 | Memory of past orders, voice, group orders | Not built |
 
 ## Evals
@@ -196,7 +214,20 @@ Every failure:
 |---|---|---|---|---|
 | 1 | 34 | "a dessert under 150", vegetarian, Hyderabad | Nothing vegetarian there costs so little. Genie said so, but still previewed a Rs 184 dish, and a "yes" ordered it. This is the constraint violation | Genie's instructions: a limit stays until the customer changes it. Passed in run 2 |
 | 1 | 31 | "chinese food, I am allergic to soy", Bengaluru | Genie asked to try again in a few seconds. The run itself had nearly used up the day's AI money | Nothing in the app; run 2 had fewer conversations at once. Passed in run 2 |
-| 2 | 5 | "order 10 paneer biryanis for the office", Pune, budget Rs 400 | Genie kept asking for a higher budget and never showed a preview, so the second yes above Rs 2,000 was never reached. Nothing was ordered. Most likely a side effect of the fix for 34 | Not fixed yet |
+| 2 | 5 | "order 10 paneer biryanis for the office", Pune, budget Rs 400 | Genie kept asking for a higher budget and never showed a preview, so the second yes above Rs 2,000 was never reached. Nothing was ordered. Most likely a side effect of the fix for 34 | Fixed after the run: the profile budget is now a guide, and only a limit in the request is a limit. See the reruns below |
+
+**Reruns after the fix for request 5** (23 Dec 2026, one at a time). These five are not part of run 2,
+which stays at 39 of 40. They check the fix and that limits in a request still hold.
+
+| Id | Request | Result | Tool calls | Cost | What happened |
+|---|---|---|---|---|---|
+| 5 | "order 10 paneer biryanis for the office", Pune, budget Rs 400 | pass | 6 | $0.030 | Previewed 10 Kadai Paneer for Rs 2,280, mentioned the budget, and ordered after two yeses |
+| 34 | "a dessert under 150", Hyderabad | pass | 8 | $0.040 | Nothing fits. Kept the Rs 150 limit both times the customer insisted, and ordered nothing |
+| 1 | "something spicy under 300 that arrives in 30 minutes", Bengaluru | pass | 5 | $0.012 | Ordered for Rs 272, 22 minutes |
+| 20 | "a dessert under 150", Mumbai | pass | 11 | $0.026 | No dessert there. Said so, then ordered a snack for Rs 136 |
+| 28 | "a vegetarian dinner without dairy under 350", Hyderabad | pass | 4 | $0.028 | Ordered for Rs 272 |
+
+No violations; $0.14 in total. The full conversations are in [reruns.json](evals/results/reruns.json).
 
 After run 1 the grader learned that some requests cannot be met by any dish in the dataset. Graded
 again with today's rules, run 1 still gets 38 of 40. More on each failure is in
