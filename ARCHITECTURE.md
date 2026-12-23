@@ -268,7 +268,8 @@ as approximate.
 
 ## Known limits and next steps
 
-- Genie's 34th eval still needs a full rerun. See [the failure log](docs/FAILURE_LOG.md).
+- Genie can be too careful with the budget in the profile: it may ask for a higher one instead of
+  showing the preview, where the server asks anyway. See eval 5 in [the failure log](docs/FAILURE_LOG.md).
 - Search does not forgive spelling: "biriyani" finds nothing.
 - Search results do not say when all of a restaurant's dishes are unsafe, so for "Chinese, no soy"
   Genie reads several menus. Saying it in the result would make those chats cheaper and faster.

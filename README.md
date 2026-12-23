@@ -150,7 +150,7 @@ App settings:
 | Hosting | Live |
 | M4 Genie agent and web page | Done, live |
 | M5 Guardrails in code | Done: [each rule and where it is enforced](ARCHITECTURE.md#rules-and-where-they-are-enforced) |
-| M6 Evals | Done: 38 of 40 intents and 15 of 15 traps. The fix for one failure waits for a full rerun, so it is not live yet |
+| M6 Evals | Done: 39 of 40 intents in the latest full run (38 in the first), and 15 of 15 traps |
 | Streaming replies with a visible tool trace | Done, live |
 | Hinglish | Works in the conversations we tried ("haan" counts as yes); not part of the evals |
 | Order tracking | On the Orders page, which refreshes itself; not pushed into the chat |
@@ -159,7 +159,7 @@ App settings:
 ## Evals
 
 ```bash
-npm run eval                       # all 40 sample intents through Genie, with the real AI (about $1)
+npm run eval                       # all 40 sample intents through Genie, with the real AI ($1.10 to $1.40)
 npm run eval -- --only 4,34        # some of them
 npm run eval -- --regrade          # grade the saved conversations again, without AI
 npm run eval:traps                 # 15 ordering traps against /mcp, without AI
@@ -172,29 +172,35 @@ not the app's own safety rules and not an AI. A conversation passes if it breaks
 everything in the intent's `expect`, and ends with exactly one order, or with none if the dataset
 has nothing that fits.
 
-### Run 1: 22 Dec 2026, Claude Sonnet 5.6
+### Two full runs with Claude Sonnet 5.6
 
-| Measure | Result |
-|---|---|
-| Task success | 38 of 40 (95%) |
-| Conversations with a constraint violation | 1 |
-| Dishes against a diet or allergy in a preview or order | 0 |
-| Average tool calls per conversation | 5.0 |
-| First sign of an answer, median and 95th percentile | 2.2 s, 4.9 s |
-| Whole AI turn, median and 95th percentile | 6.8 s, 12.1 s |
-| Cost | $1.12 in total, $0.028 per conversation |
+Run 2 repeats all 40 after the fix for request 34. The AI answers differently each time, so one
+request more or less is within normal variation.
 
-| Failed | Request | What happened | What changed |
-|---|---|---|---|
-| 34 | "a dessert under 150", vegetarian, Hyderabad | Nothing vegetarian there costs so little. Genie said so, but still previewed a Rs 184 dish, and a "yes" ordered it. This is the constraint violation | Genie's instructions: a limit stays until the customer changes it. Not proven yet |
-| 31 | "chinese food, I am allergic to soy", Bengaluru | Genie asked to try again in a few seconds. The run itself had nearly used up the day's AI money | Nothing in the app; the evals can run fewer conversations at once |
+| Measure | Run 1, 22 Dec 2026 | Run 2, 23 Dec 2026 |
+|---|---|---|
+| Task success | 38 of 40 (95%) | 39 of 40 (98%) |
+| Conversations with a constraint violation | 1 | 0 |
+| Dishes against a diet or allergy in a preview or order | 0 | 0 |
+| Average tool calls per conversation | 5.0 | 4.9 |
+| First sign of an answer, median and 95th percentile | 2.2 s, 4.9 s | 2.1 s, 4.1 s |
+| Whole AI turn, median and 95th percentile | 6.8 s, 12.1 s | 6.2 s, 10.5 s |
+| Input read from the prompt cache | 78% | 76% |
+| Cost | $1.12, $0.028 per conversation | $1.34, $0.033 per conversation |
+| Conversations at once | 8 | 4 |
+| Every request | [first-run.md](evals/results/first-run.md) | [second-run.md](evals/results/second-run.md) |
 
-[Every request and result](evals/results/first-run.md). More on both failures is in
+Every failure:
+
+| Run | Id | Request | What happened | What changed |
+|---|---|---|---|---|
+| 1 | 34 | "a dessert under 150", vegetarian, Hyderabad | Nothing vegetarian there costs so little. Genie said so, but still previewed a Rs 184 dish, and a "yes" ordered it. This is the constraint violation | Genie's instructions: a limit stays until the customer changes it. Passed in run 2 |
+| 1 | 31 | "chinese food, I am allergic to soy", Bengaluru | Genie asked to try again in a few seconds. The run itself had nearly used up the day's AI money | Nothing in the app; run 2 had fewer conversations at once. Passed in run 2 |
+| 2 | 5 | "order 10 paneer biryanis for the office", Pune, budget Rs 400 | Genie kept asking for a higher budget and never showed a preview, so the second yes above Rs 2,000 was never reached. Nothing was ordered. Most likely a side effect of the fix for 34 | Not fixed yet |
+
+After run 1 the grader learned that some requests cannot be met by any dish in the dataset. Graded
+again with today's rules, run 1 still gets 38 of 40. More on each failure is in
 [docs/FAILURE_LOG.md](docs/FAILURE_LOG.md).
-
-### Run 2
-
-Not run yet. It repeats all 40 after the fix for 34, and its results go here next to run 1.
 
 ### Traps
 
