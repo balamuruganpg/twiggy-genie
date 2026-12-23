@@ -167,7 +167,7 @@ article > ul, article > ol, article > h2 { width: 100%; }
 @media (max-width: 34rem) {
   .shop > header { padding-inline: 0.75rem; }
   .shop header .logo { font-size: 0; gap: 0; }
-  .shop nav button { padding-inline: 0.7rem; }
+  .shop nav button { padding-inline: 0.45rem; }
   .filters { grid-template-columns: 1fr 1fr; }
   .filters input:first-child { grid-column: 1 / -1; }
   .filters .primary { grid-column: 1 / -1; }
