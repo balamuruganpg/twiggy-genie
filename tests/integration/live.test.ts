@@ -1,6 +1,6 @@
 // The live order tracker and the timing log, through the real HTTP app.
 import { eq, sql } from "drizzle-orm";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 import { buildApp } from "../../src/app.js";
 import { loadCatalog } from "../../src/catalog/load.js";
 import { createDb } from "../../src/db/client.js";
@@ -9,9 +9,7 @@ import type { presentOrder } from "../../src/present.js";
 import { testDatabase } from "./env.js";
 
 const { db, close } = createDb(testDatabase().pooled);
-const lines: Record<string, unknown>[] = [];
-const logger = { stream: { write: (line: string) => void lines.push(JSON.parse(line)) } };
-const app = await buildApp({ db, catalog: loadCatalog() }, { logger });
+const app = await buildApp({ db, catalog: loadCatalog() });
 afterAll(async () => {
   await app.close();
   await close();
@@ -27,7 +25,9 @@ async function newUser(from = app) {
   const order = async (): Promise<Order> => {
     await post("/api/cart/items", { dish_id: "D0001", quantity: 1 });
     const { confirmation_id } = await post("/api/orders/preview", {});
-    return post("/api/orders", { confirmation_id });
+    const placed = await post("/api/orders", { confirmation_id });
+    expect(placed).toMatchObject({ status: "PLACED" });
+    return placed;
   };
   /** Resolves when the server ends the stream. */
   const follow = async () => {
@@ -39,7 +39,7 @@ async function newUser(from = app) {
   return { headers, post, order, follow };
 }
 
-test("the tracker is told when an order moves on, and the stream ends with the last order", async () => {
+test.concurrent("the tracker is told when an order moves on, and the stream ends with the last order", async () => {
   const user = await newUser();
   const order = await user.order();
   const total = Date.parse(order.timeline.at(-1)!.at) - Date.parse(order.placed_at);
@@ -50,7 +50,7 @@ test("the tracker is told when an order moves on, and the stream ends with the l
   expect(Date.parse(news[1]!.now) - Date.parse(news[0]!.now)).toBeLessThan(4_500); // told soon, even if our clock is wrong
 });
 
-test("it notices an order that was cancelled elsewhere, and says nothing twice", async () => {
+test.concurrent("it notices an order that was cancelled elsewhere, and says nothing twice", async () => {
   const user = await newUser();
   const order = await user.order();
   const following = user.follow();
@@ -60,14 +60,42 @@ test("it notices an order that was cancelled elsewhere, and says nothing twice",
   expect(new Set(seen).size).toBe(seen.length);
 });
 
-test("without orders it ends at once, without a login it is refused, and nobody sees another user's orders", async () => {
+test.concurrent("without orders it ends at once, without a login it is refused, and nobody sees another user's orders", async () => {
   await (await newUser()).order();
   expect((await (await newUser()).follow()).map((n) => n.orders)).toEqual([[]]);
   const refused = await app.inject({ url: "/api/orders/live" });
   expect([refused.statusCode, refused.json().error.code]).toEqual([401, "UNAUTHENTICATED"]);
 });
 
-test("an open stream does not hold up a restart", async () => {
+test.concurrent("one user can keep only a few trackers open, and a page that left frees its place", async () => {
+  const other = await buildApp({ db, catalog: loadCatalog() });
+  await other.listen({ port: 0, host: "127.0.0.1" });
+  const url = `http://127.0.0.1:${(other.server.address() as { port: number }).port}/api/orders/live`;
+  const user = await newUser(other);
+  await user.order();
+  const pages = Array.from({ length: 5 }, () => new AbortController());
+  const ends: Promise<unknown>[] = [];
+  const open = async (signal?: AbortSignal) => {
+    const answer = await fetch(url, { headers: user.headers, signal });
+    ends.push(answer.text().catch(() => {})); // reads along, as a browser does
+    return answer.status;
+  };
+  const answers = [];
+  for (const page of pages) answers.push(await open(page.signal));
+  expect(answers).toEqual([200, 200, 200, 200, 200]);
+  expect(await open()).toBe(429);
+  pages[0]!.abort();
+  await vi.waitFor(async () => {
+    expect(await open()).toBe(200);
+  }, { timeout: 5_000, interval: 300 });
+  const started = Date.now();
+  const closed = other.close();
+  await Promise.all(ends); // the pages are still there, but the server ends their streams
+  expect(Date.now() - started).toBeLessThan(2_000);
+  await closed;
+});
+
+test.concurrent("an open stream does not hold up a restart", async () => {
   const other = await buildApp({ db, catalog: loadCatalog() });
   const user = await newUser(other);
   await user.order();
@@ -79,9 +107,11 @@ test("an open stream does not hold up a restart", async () => {
   expect(Date.now() - started).toBeLessThan(2_000);
 });
 
-test("each request logs its server time and its database time, also when many run at once", async () => {
-  const user = await newUser();
-  lines.length = 0;
+test.concurrent("each request logs its server time and its database time, also when many run at once", async () => {
+  const lines: Record<string, unknown>[] = [];
+  const logger = { stream: { write: (line: string) => void lines.push(JSON.parse(line)) } };
+  const app = await buildApp({ db, catalog: loadCatalog() }, { logger }); // its own log
+  const user = await newUser(app);
   const answers = await Promise.all(
     Array.from({ length: 12 }, () => app.inject({ method: "POST", url: "/api/cart/items", headers: user.headers, payload: { dish_id: "D0001", quantity: 1 } })),
   );
