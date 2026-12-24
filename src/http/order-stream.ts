@@ -13,6 +13,7 @@ const CHECK_EVERY_MS = 5_000;
 /** Then the page connects again by itself. Longer than an order takes at demo speed. */
 const LONGEST_MS = 15 * 60_000;
 const MOST_PER_USER = 5; // open pages
+const MOST_PER_ADDRESS = 40; // guest accounts are free, so one person could have many
 const MOST_IN_ALL = 300;
 
 const isActive = (order: OrderView) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
@@ -30,12 +31,12 @@ function untilNextStep(orders: OrderView[]): number {
 }
 
 export function orderStream(app: FastifyInstance, ctx: Context): void {
-  const open = new Map<AbortController, string>(); // each stream and its user
+  const open = new Map<AbortController, { userId: string; ip: string }>();
   let closing = false;
   // An open stream would otherwise hold up a restart.
   app.addHook("preClose", async () => {
     closing = true;
-    open.forEach((_user, stream) => stream.abort());
+    open.forEach((_who, stream) => stream.abort());
   });
 
   const limit = { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } };
@@ -45,11 +46,13 @@ export function orderStream(app: FastifyInstance, ctx: Context): void {
     raw.once("close", () => stream.abort()); // before the first wait, or an early leave goes unnoticed
     const login = () => requireUser(ctx.db, requestToken(request));
     const userId = await login(); // a wrong login gets a normal error, before the stream starts
-    const mine = [...open.values()].filter((user) => user === userId).length;
-    if (mine >= MOST_PER_USER || open.size >= MOST_IN_ALL) {
+    const others = [...open.values()];
+    const pages = others.filter((other) => other.userId === userId).length;
+    const nearby = others.filter((other) => other.ip === request.ip).length;
+    if (pages >= MOST_PER_USER || nearby >= MOST_PER_ADDRESS || open.size >= MOST_IN_ALL) {
       throw new DomainError("RATE_LIMITED", "Too many open order trackers.", "Close another Twiggy page, then retry.");
     }
-    open.set(stream, userId);
+    open.set(stream, { userId, ip: request.ip });
     if (closing) stream.abort(); // it came in at the last moment
     const tooLong = setTimeout(() => stream.abort(), LONGEST_MS);
     try {
