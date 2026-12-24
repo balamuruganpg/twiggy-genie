@@ -47,7 +47,7 @@ export function Account({ account, onChange, onLogout }: {
     );
 
   return (
-    <section className="page narrow">
+    <section className="view"><div className="page narrow">
       <h1>Profile</h1>
       <p className="quiet">{account.email ?? "Guest account, only in this browser"}</p>
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); void save(); }}>
@@ -81,6 +81,6 @@ export function Account({ account, onChange, onLogout }: {
       <h2>Leave</h2>
       {!account.email && <p>A guest account cannot be opened again after you log out.</p>}
       <button onClick={() => void api("POST", "/auth/logout", {}).then(onLogout, (e: unknown) => setProblem(errorText(e)))}>Log out</button>
-    </section>
+    </div></section>
   );
 }

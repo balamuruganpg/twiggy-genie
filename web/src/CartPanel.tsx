@@ -1,50 +1,44 @@
-import { useState } from "react";
-import { errorText, money, type Cart } from "./api.js";
+import type { Cart } from "./api.js";
+import { Placeholder } from "./Placeholder.js";
+import { inRupees, money } from "./rupees.js";
 
-export function CartPanel({ cart, busy, open, setQuantity, onReview }: {
+export function CartPanel({ cart, busy, open, problem, setQuantity, onReview }: {
   cart: Cart | null;
-  busy: boolean;
+  busy: boolean; // Genie may be changing the same cart
   open: boolean;
-  setQuantity(dishId: string, quantity: number): Promise<void>;
+  problem: string | undefined;
+  setQuantity(dishId: string, by: 1 | -1): void;
   onReview(): void;
 }) {
-  const [problem, setProblem] = useState("");
-  const [saving, setSaving] = useState(false);
-  async function change(dishId: string, quantity: number) {
-    setSaving(true);
-    setProblem("");
-    await setQuantity(dishId, quantity).catch((error: unknown) => setProblem(errorText(error)));
-    setSaving(false);
-  }
-  const locked = busy || saving; // Genie may be changing the same cart
-
   return (
     <aside className={open ? "cart open" : "cart"} aria-label="Cart">
       <h2>Your cart</h2>
-      {!cart?.restaurant ? (
+      {!cart && !problem && <Placeholder label="Loading your cart" />}
+      {cart && !cart.restaurant && (
         <p className="quiet">Nothing here yet. Ask Genie for something, or add a dish from Browse.</p>
-      ) : (
+      )}
+      {cart?.restaurant && (
         <>
           <p className="from">{cart.restaurant.name}, {cart.restaurant.city}</p>
           <ul>
             {cart.items.map((item) => (
-              <li key={item.dish_id}>
+              <li key={item.dish_id} className="enter">
                 <span className="name">{item.name}</span>
-                <span className="amount">{money(item.line_total)}</span>
+                <span key={item.line_total} className="amount changed">{money(item.line_total)}</span>
                 <span className="stepper">
-                  <button aria-label={`One less ${item.name}`} disabled={locked} onClick={() => void change(item.dish_id, item.quantity - 1)}>−</button>
-                  <output aria-label={`Quantity of ${item.name}`}>{item.quantity}</output>
-                  <button aria-label={`One more ${item.name}`} disabled={locked} onClick={() => void change(item.dish_id, item.quantity + 1)}>+</button>
+                  <button aria-label={`One less ${item.name}`} disabled={busy} onClick={() => setQuantity(item.dish_id, -1)}>−</button>
+                  <output aria-label={`Quantity of ${item.name}`}><span key={item.quantity} className="changed">{item.quantity}</span></output>
+                  <button aria-label={`One more ${item.name}`} disabled={busy} onClick={() => setQuantity(item.dish_id, 1)}>+</button>
                 </span>
               </li>
             ))}
           </ul>
           <dl>
-            <div><dt>Delivery</dt><dd>{cart.eta_is_approximate && "about "}{cart.eta_minutes} min</dd></div>
-            <div className="total"><dt>Total</dt><dd>{money(cart.total)}</dd></div>
+            <div><dt>Delivery</dt><dd>{cart.eta_minutes === null ? "…" : `${cart.eta_is_approximate ? "about " : ""}${cart.eta_minutes} min`}</dd></div>
+            <div className="total"><dt>Total</dt><dd key={cart.total} className="changed">{money(cart.total)}</dd></div>
           </dl>
-          {cart.warnings.map((warning) => <p key={warning} className="warning">{warning}</p>)}
-          <button className="primary" disabled={locked} onClick={onReview}>Review order</button>
+          {cart.warnings.map((warning) => <p key={warning} className="warning">{inRupees(warning)}</p>)}
+          <button className="primary" disabled={busy} onClick={onReview}>Review order</button>
           <p className="quiet">Nothing is ordered until you say yes.</p>
         </>
       )}

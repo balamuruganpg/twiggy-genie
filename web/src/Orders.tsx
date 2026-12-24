@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, clock, errorText, money, type Order } from "./api.js";
+import { memo, useEffect, useState } from "react";
+import { api, clock, errorText, type Order } from "./api.js";
+import { Placeholder } from "./Placeholder.js";
+import { money } from "./rupees.js";
+import type { OrdersState } from "./useOrders.js";
 
 const STEPS: Record<string, string> = {
   PLACED: "Placed", ACCEPTED: "Accepted", PREPARING: "Cooking",
@@ -7,18 +10,9 @@ const STEPS: Record<string, string> = {
 };
 const isActive = (order: Order) => order.status !== "DELIVERED" && order.status !== "CANCELLED";
 
-export function Orders() {
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  const [problem, setProblem] = useState("");
-  const load = useCallback(async () => {
-    try {
-      setOrders((await api<{ orders: Order[] }>("GET", "/orders")).orders);
-      setProblem("");
-    } catch (error) {
-      setProblem(errorText(error));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+export const Orders = memo(function Orders({ orders, problem, setProblem, load }: OrdersState) {
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  useEffect(() => void load(), [load]); // each time the page is opened; the old list stays meanwhile
 
   const live = orders?.some(isActive) ?? false;
   useEffect(() => {
@@ -28,20 +22,22 @@ export function Orders() {
   }, [live, load]);
 
   async function cancel(id: string) {
+    setCancelling(id);
     const failure = await api("POST", `/orders/${id}/cancel`, {}).then(() => "", errorText);
     await load();
+    setCancelling(null);
     if (failure) setProblem(failure);
   }
 
   return (
-    <section className="page">
+    <section className="view"><div className="page">
       <h1>Orders</h1>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      {!orders && !problem && <p className="quiet">Loading orders…</p>}
+      {!orders && !problem && <Placeholder label="Loading your orders" cards={2} lines={4} />}
       {orders?.length === 0 && <p>No orders yet. Tell Genie what you feel like.</p>}
       {orders?.[0] && <p className="quiet">{orders[0].demo_note}</p>}
       {orders?.map((order) => (
-        <article key={order.order_id} className="order">
+        <article key={order.order_id} className="order enter">
           <h2>{order.restaurant.name}<span>{money(order.total)}</span></h2>
           <p className="quiet">{order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</p>
           {order.cancelled_at && <p><strong>Cancelled</strong> at {clock(order.cancelled_at)}. It will not be delivered.</p>}
@@ -56,9 +52,13 @@ export function Orders() {
               );
             })}
           </ol>
-          {order.can_cancel && <button onClick={() => void cancel(order.order_id)}>Cancel order</button>}
+          {order.can_cancel && (
+            <button disabled={cancelling !== null} onClick={() => void cancel(order.order_id)}>
+              {cancelling === order.order_id ? "Cancelling…" : "Cancel order"}
+            </button>
+          )}
         </article>
       ))}
-    </section>
+    </div></section>
   );
-}
+});
