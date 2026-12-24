@@ -1,9 +1,9 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import pg from "pg";
+import { TimedPool } from "../timing.js";
 import * as schema from "./schema.js";
 
 export function createDb(connectionString: string) {
-  const pool = new pg.Pool({
+  const pool = new TimedPool({
     // Always verify the server certificate. Neon's strings say "require", which a
     // future pg version will treat as encrypted but unverified.
     connectionString: connectionString.replace("sslmode=require", "sslmode=verify-full"),

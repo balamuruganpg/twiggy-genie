@@ -14,6 +14,7 @@ import { cleanForwardedFor } from "./http/client-address.js";
 import { handleErrors } from "./http/errors.js";
 import { orderingRoutes } from "./http/ordering.js";
 import { mcpRoutes } from "./mcp/route.js";
+import { timeRequests } from "./timing.js";
 
 export interface AppOptions {
   secureCookies?: boolean;
@@ -46,6 +47,7 @@ export async function buildApp(ctx: Context, options: AppOptions = {}) {
     logger: options.logger ?? false,
   });
   handleErrors(app);
+  timeRequests(app);
   cleanForwardedFor(app); // before the rate limiter reads the address
   await app.register(cookie);
   await app.register(rateLimit, { global: false }); // only routes that ask for it
