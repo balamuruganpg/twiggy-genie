@@ -9,7 +9,16 @@
     <link rel="icon" href="/leaf.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the script has loaded, so the first screen is never blank. -->
+    <div id="root">
+      <div class="boot">
+        <header><span class="logo"><img src="/leaf.svg" alt="" /> Twiggy</span></header>
+        <div class="placeholder" role="status" aria-label="Loading Twiggy">
+          <div><i></i><i></i><i></i></div>
+          <div><i></i><i></i><i></i></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
