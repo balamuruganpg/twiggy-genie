@@ -1,4 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque/wght.css";
+import "@fontsource-variable/baloo-2/wght.css";
 import "./style.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

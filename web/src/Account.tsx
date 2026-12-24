@@ -62,7 +62,7 @@ export function Account({ account, onChange, onLogout }: {
             onChange={(e) => setProfile({ ...profile, address_line: e.target.value })} />
         </label>
         <button type="button" onClick={() => void locate()}>Use my location</button>
-        <button className="primary">Save profile</button>
+        <button className="go">Save profile</button>
       </form>
       {message && <p className="notice info" role="status">{message}</p>}
       {problem && <p className="problem" role="alert">{problem}</p>}

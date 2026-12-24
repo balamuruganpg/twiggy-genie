@@ -1,18 +1,24 @@
-import { Activity, useCallback, useEffect, useState } from "react";
+import { motion, MotionConfig } from "motion/react";
+import { Activity, useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, errorText, type Account } from "./api.js";
 import { Account as AccountPage } from "./Account.js";
+import { Leaf } from "./art.js";
 import { Browse } from "./Browse.js";
-import { CartPanel } from "./CartPanel.js";
 import type { NewDish } from "./cart-view.js";
-import { Chat } from "./Chat.js";
+import { Chat, Composer } from "./Chat.js";
+import { dishPicture } from "./dish-picture.js";
+import type { Table } from "./Dishes.js";
+import { fly, soft } from "./moves.js";
 import { Orders } from "./Orders.js";
 import { Placeholder } from "./Placeholder.js";
+import { IDEAS, Thali, type Scene } from "./Thali.js";
+import { isActive } from "./track.js";
 import { useCart } from "./useCart.js";
 import { useGenie } from "./useGenie.js";
 import { useOrders } from "./useOrders.js";
 import { Welcome } from "./Welcome.js";
 
-const TABS = ["Genie", "Browse", "Orders", "Profile"] as const;
+const TABS = ["Genie", "Orders", "Profile", "Browse"] as const;
 type Tab = (typeof TABS)[number];
 
 export function App() {
@@ -36,7 +42,7 @@ export function App() {
     return (
       <main className="center">
         <p>{problem}</p>
-        <button className="primary" onClick={() => void load()}>Try again</button>
+        <button className="go" onClick={() => void load()}>Try again</button>
       </main>
     );
   }
@@ -49,17 +55,21 @@ export function App() {
       </div>
     );
   }
-  if (account === null) return <Welcome onDone={load} />;
   return (
-    <Shop
-      account={account}
-      isNew={isNew}
-      onAccount={setAccount}
-      onLogout={() => {
-        setIsNew(true);
-        setAccount(null);
-      }}
-    />
+    // For people who asked their device for less motion, only the fades stay.
+    <MotionConfig reducedMotion="user">
+      {account === null ? <Welcome onDone={load} /> : (
+        <Shop
+          account={account}
+          isNew={isNew}
+          onAccount={setAccount}
+          onLogout={() => {
+            setIsNew(true);
+            setAccount(null);
+          }}
+        />
+      )}
+    </MotionConfig>
   );
 }
 
@@ -70,46 +80,57 @@ function Shop({ account, isNew, onAccount, onLogout }: {
   onLogout(): void;
 }) {
   const [tab, setTab] = useState<Tab>("Genie");
-  const [cartOpen, setCartOpen] = useState(false); // only matters on small screens
+  const plate = useRef<HTMLDivElement>(null);
   const orders = useOrders();
-  const { cart, changes, problem, change, show, load, settled } = useCart();
-  const genie = useGenie({ isNew, onCart: show, cartSaved: settled, loadOrders: orders.load });
-  const { cartChanged, preview } = genie.actions;
+  const { cart, changes, problem, change, show, load, settled, empty } = useCart();
+  const genie = useGenie({ isNew, onCart: show, onOrder: orders.put, cartSaved: settled, loadOrders: orders.load });
+  const { cartChanged, preview, say, reset } = genie.actions;
+  useEffect(() => {
+    for (const { dish } of IDEAS) new Image().src = dishPicture(dish);
+  }, []);
 
   const setQuantity = useCallback((dishId: string, by: 1 | -1, dish?: NewDish) => {
     void change(dishId, by, dish).then((accepted) => accepted && cartChanged());
   }, [change, cartChanged]);
-  function review() {
-    setCartOpen(false);
-    setTab("Genie");
-    void preview();
-  }
+  const table: Table = {
+    cart,
+    busy: genie.busy,
+    add({ id, name, price, restaurant }, picture) {
+      // The server refuses a dish from a second restaurant, so do not throw it.
+      const fits = !cart?.restaurant || cart.restaurant.id === restaurant.id;
+      if (fits && picture && plate.current) fly(id, picture, plate.current);
+      setQuantity(id, 1, { id, name, price, restaurant });
+    },
+    less: (dishId) => setQuantity(dishId, -1),
+  };
 
-  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
-  const mode = (name: Tab) => (tab === name ? "visible" : "hidden");
+  // The order on the plate: one that is on its way, or the one that just arrived.
+  const [followed, setFollowed] = useState<string | null>(null);
+  const moving = orders.orders?.find(isActive);
+  if (moving && moving.order_id !== followed) setFollowed(moving.order_id);
+  const order = moving ?? orders.orders?.find((o) => o.order_id === followed && o.status === "DELIVERED");
+  const isFilled = (cart?.items.length ?? 0) > 0;
+  const isStart = tab === "Genie" && genie.loaded && genie.rows.length === 0 && !genie.busy;
+  const scene: Scene = isFilled ? "cart" : order ? "order" : isStart && cart ? "ideas" : "cart";
+
   return (
-    <div className="shop">
+    <div className={`shop on-${tab.toLowerCase()} ${scene}${isFilled ? " filled" : ""}${isStart ? " start" : ""}`}>
+      <Leaf />
       <header>
         <span className="logo"><img src="/leaf.svg" alt="" /> Twiggy</span>
         <nav aria-label="Main">
           {TABS.map((name) => (
-            <button
-              key={name}
-              aria-current={tab === name ? "page" : undefined}
-              onClick={() => { setTab(name); setCartOpen(false); }}
-            >
-              {name}
+            <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
+              {tab === name && <motion.i layoutId="tab" transition={soft} />}
+              <span>{name}</span>
             </button>
           ))}
         </nav>
       </header>
       {/* Hidden pages keep their content and scroll position, so going back is instant. */}
       <main>
-        <Activity mode={mode("Genie")}><Chat genie={genie} name={account.name} orders={orders.orders} /></Activity>
-        <Activity mode={mode("Browse")}>
-          <Browse account={account} cart={cart} changes={changes} problem={problem} setQuantity={setQuantity} />
-        </Activity>
-        <Activity mode={mode("Orders")}><Orders {...orders} /></Activity>
+        <Chat genie={genie} name={account.name} isShown={tab === "Genie"} ideasOnPlate={scene === "ideas"} orders={orders} table={table} />
+        <Activity mode={tab === "Orders" ? "visible" : "hidden"}><Orders {...orders} /></Activity>
         {tab === "Profile" && (
           <AccountPage
             account={account}
@@ -121,17 +142,17 @@ function Shop({ account, isNew, onAccount, onLogout }: {
             onLogout={onLogout}
           />
         )}
+        <Activity mode={tab === "Browse" ? "visible" : "hidden"}>
+          <Browse account={account} cart={cart} changes={changes} problem={problem} setQuantity={setQuantity} />
+        </Activity>
       </main>
-      <button className="cart-bar" aria-expanded={cartOpen} onClick={() => setCartOpen(!cartOpen)}>
-        <span key={count} className="changed">
-          {count === 0 ? "Cart is empty" : `${count} ${count === 1 ? "item" : "items"} in cart`}
-        </span>
-        <span>{cartOpen ? "Close" : "View cart"}</span>
-      </button>
-      <CartPanel cart={cart} busy={genie.busy} open={cartOpen} setQuantity={setQuantity} onReview={review}
-        // Browse shows the reason itself when the dish is not in the cart.
-        problem={problem && (!problem.dishId || cart?.items.some((i) => i.dish_id === problem.dishId)) ? problem.text : undefined}
+      <Thali
+        scene={scene} cart={cart} order={order} ahead={orders.ahead} busy={genie.busy} problem={problem} plate={plate}
+        onAsk={say} setQuantity={setQuantity} onClear={() => setFollowed(null)}
+        onEmpty={() => void empty().then((accepted) => accepted && cartChanged())}
+        onReview={() => { setTab("Genie"); void preview(); }}
       />
+      <Composer busy={genie.busy} hidden={tab !== "Genie"} canReset={genie.rows.length > 0} onSend={(text) => void say(text)} onReset={reset} />
     </div>
   );
 }

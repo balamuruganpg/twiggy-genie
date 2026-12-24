@@ -1,25 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { api, ApiError, errorText, genieTurn, savedChat, type Cart, type Item, type PendingView } from "./api.js";
+import { api, ApiError, errorText, genieTurn, savedChat, type Cart, type Item, type Order, type PendingView } from "./api.js";
 import { createDraft } from "./draft.js";
 import { inRupees } from "./rupees.js";
 
 /** One line of the chat. `still`: it was on screen already, so it does not ease in. */
-export interface Row { key: number; item: Item; still: boolean }
+export interface Row { key: number; item: Item; still: boolean; turn: number } // one turn: a message and all that follows
 interface State { rows: Row[]; pending: PendingView; busy: boolean; status: string; loaded: boolean }
 
 let lastKey = 0;
-const row = (item: Item, still = false): Row => ({ key: ++lastKey, item, still });
+let turn = 0;
+const row = (item: Item, still = false): Row => ({ key: ++lastKey, item, still, turn });
+/** A saved chat does not say where a turn began, but each message of the person starts one. */
+const savedRow = (item: Item): Row => {
+  if (item.type === "user") turn++;
+  return row(item, true);
+};
 
 interface Options {
   isNew: boolean; // just logged in, so there is no saved chat to wait for
   onCart(cart: Cart): void;
+  onOrder(order: Order): void;
   cartSaved(): Promise<unknown>; // Genie must see the cart that is on screen
   loadOrders(): Promise<void>;
 }
 
 /** The chat with Genie. Lives above the tabs, so switching tabs keeps a running answer. */
-export function useGenie({ isNew, onCart, cartSaved, loadOrders }: Options) {
+export function useGenie({ isNew, onCart, onOrder, cartSaved, loadOrders }: Options) {
   const [state, setState] = useState<State>({ rows: [], pending: null, busy: false, status: "", loaded: isNew });
   const [draft] = useState(createDraft); // the reply that is being written
   const running = useRef(false);
@@ -33,13 +40,14 @@ export function useGenie({ isNew, onCart, cartSaved, loadOrders }: Options) {
       // Together with the orders, or a cancelled one would show as placed for a moment.
       const [saved] = await Promise.all([savedChat().catch(() => null), loadOrders()]);
       if (running.current) return;
-      change(saved ? { ...saved, rows: saved.items.map((item) => row(item, true)), loaded: true } : { loaded: true });
+      change(saved ? { ...saved, rows: saved.items.map(savedRow), loaded: true } : { loaded: true });
     }
 
     /** Shows the person's own words at once, then everything the server sends. */
     async function run(path: string, body: unknown, status: string, said?: string) {
       if (running.current) return;
       running.current = true;
+      turn++;
       change({ busy: true, status });
       if (said !== undefined) add(row({ type: "user", text: inRupees(said) }));
       let echoed = said === undefined; // the server repeats our words; they are on screen already
@@ -53,7 +61,8 @@ export function useGenie({ isNew, onCart, cartSaved, loadOrders }: Options) {
           if (event.type === "item") {
             const { item } = event;
             if (item.type === "user" && !echoed) return void (echoed = true);
-            if (item.type === "order" || (item.type === "tool" && item.name === "cancel_order")) void loadOrders();
+            if (item.type === "order") onOrder(item.order); // the thali gets its lid at once
+            if (item.type === "tool" && item.name === "cancel_order") void loadOrders();
             // In one step, or the reply would vanish for a moment between draft and message.
             const wasWritten = item.type === "assistant" && draft.isShown();
             flushSync(() => {
@@ -94,7 +103,7 @@ export function useGenie({ isNew, onCart, cartSaved, loadOrders }: Options) {
         clearing.current = api("DELETE", "/genie").catch(load).finally(() => (clearing.current = null));
       },
     };
-  }, [draft, onCart, cartSaved, loadOrders]);
+  }, [draft, onCart, onOrder, cartSaved, loadOrders]);
 
   useEffect(() => {
     if (!isNew) void actions.load();

@@ -1,0 +1,82 @@
+// Turns the lines of the chat into what the page draws: the tool calls of one turn together,
+// and cards for the dishes those calls really found. Nothing here is made up.
+import type { Dish, Item, Menu, Search } from "./api.js";
+import type { Row } from "./useGenie.js";
+
+export type ToolItem = Extract<Item, { type: "tool" }>;
+export type ToolRow = Row & { item: ToolItem };
+/** What a card shows. */
+export interface FoundDish extends Dish {
+  restaurant: Pick<Menu, "id" | "name" | "city" | "is_open">;
+  eta_is_approximate: boolean;
+}
+export type Block =
+  | { type: "item"; key: string; row: Row }
+  | { type: "steps"; key: string; rows: ToolRow[] }
+  | { type: "dishes"; key: string; dishes: FoundDish[]; still: boolean };
+
+const MAX_CARDS = 8;
+
+function menusIn({ ok, name, result }: ToolItem): Menu[] {
+  if (!ok) return [];
+  if (name === "search_restaurants") return (result as Search).restaurants;
+  return name === "get_menu" ? [result as Menu] : [];
+}
+
+/** The best dish of each restaurant first, then the second best, so the first cards differ. */
+function inTurn(menus: Menu[]): FoundDish[] {
+  const longest = Math.max(0, ...menus.map((menu) => menu.dishes.length));
+  return Array.from({ length: longest }, (_, i) => i).flatMap((i) =>
+    menus.flatMap(({ dishes, id, name, city, is_open, eta_is_approximate }) => {
+      const dish = dishes[i];
+      return dish?.can_add ? [{ ...dish, restaurant: { id, name, city, is_open }, eta_is_approximate }] : [];
+    }),
+  );
+}
+
+/** What Genie put on the thali comes first, then the results of its last search. */
+export function foundDishes(tools: ToolItem[]): FoundDish[] {
+  const added = new Set(
+    tools.filter((t) => t.ok && t.name === "add_to_cart").map((t) => t.input as { dish_id: string; quantity?: number })
+      .filter((input) => input.quantity !== 0).map((input) => input.dish_id),
+  );
+  const searches = tools.map((tool) => inTurn(menusIn(tool)));
+  const picked = searches.flat().filter((dish) => added.has(dish.id));
+  const latest = searches.findLast((dishes) => dishes.length > 0) ?? [];
+  const unique = new Map<string, FoundDish>();
+  for (const dish of [...picked, ...latest]) if (!unique.has(dish.id)) unique.set(dish.id, dish);
+  return [...unique.values()].slice(0, MAX_CARDS);
+}
+
+const isTool = (row: Row | undefined): row is ToolRow => row?.item.type === "tool";
+
+/** `running`: Genie is still busy with the last turn, so it may search again. */
+export function toBlocks(rows: Row[], running: boolean): Block[] {
+  const blocks: Block[] = [];
+  for (let from = 0; from < rows.length; ) {
+    const end = rows.findIndex((row, i) => i > from && row.turn !== rows[from]!.turn);
+    const turn = rows.slice(from, end === -1 ? undefined : end);
+    from += turn.length;
+    const tools = turn.filter(isTool);
+    const isOpen = running && from === rows.length && ["user", "tool", "assistant"].includes(turn.at(-1)!.item.type);
+    const dishes = isOpen ? [] : foundDishes(tools.map((row) => row.item));
+    const lastSearch = tools.findLast((row) => inTurn(menusIn(row.item)).length > 0);
+    // The cards come after what Genie said about them, and before the next step.
+    const after = turn.indexOf(lastSearch!);
+    let waiting = false;
+    turn.forEach((row, i) => {
+      if (isTool(row)) {
+        const last = blocks.at(-1);
+        if (last?.type === "steps" && isTool(turn[i - 1])) last.rows.push(row);
+        else blocks.push({ type: "steps", key: `s${row.key}`, rows: [row] });
+      } else blocks.push({ type: "item", key: `i${row.key}`, row });
+      if (row === lastSearch) waiting = true;
+      const next = turn[i + 1];
+      const goesOn = isTool(row) ? isTool(next) || next?.item.type === "assistant" : false;
+      if (!waiting || goesOn || dishes.length === 0 || i < after) return;
+      blocks.push({ type: "dishes", key: `d${lastSearch!.key}`, dishes, still: turn.every((r) => r.still) });
+      waiting = false;
+    });
+  }
+  return blocks;
+}

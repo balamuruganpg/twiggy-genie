@@ -46,7 +46,7 @@ export const Browse = memo(function Browse({ account, ...cartProps }: { account:
         <input aria-label="Dish or restaurant" placeholder="Dish or restaurant" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
         <input aria-label="Highest price in rupees" type="number" min={0} placeholder="Up to ₹" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} />
         <label><input type="checkbox" checked={veg} onChange={(e) => setVeg(e.target.checked)} /> Veg only</label>
-        <button className="primary">{searching ? "Searching…" : "Search"}</button>
+        <button className="go">{searching ? "Searching…" : "Search"}</button>
       </form>
       {problem && <p className="problem" role="alert">{problem}</p>}
       {!found && !problem && <Placeholder label="Loading restaurants" cards={3} lines={5} />}
@@ -71,7 +71,7 @@ function Restaurant({ found, cart, changes, problem, setQuantity }: { found: Men
   }
   const refused = shown.dishes.some((dish) => dish.id === problem?.dishId) ? problem?.text : "";
   return (
-    <article className={shown.is_open ? "restaurant enter" : "restaurant closed enter"}>
+    <article className={shown.is_open ? "restaurant" : "restaurant closed"}>
       <h2>{shown.name}</h2>
       <p className="quiet">
         {shown.cuisine}, rated {shown.rating}. {shown.is_open ? `${shown.travel_minutes} min away.` : "Closed now."}

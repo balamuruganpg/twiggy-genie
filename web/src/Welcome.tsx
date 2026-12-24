@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError, errorText } from "./api.js";
+import { Leaf } from "./art.js";
+import { Plate } from "./Plate.js";
 import { NEW_PROFILE, ProfileFields } from "./ProfileFields.js";
+import { Warmup } from "./Warmup.js";
+
+/** Only a picture of what the app does, not a cart. */
+const SAMPLE = ["Masala Dosa", "Gulab Jamun", "Veg Dum Biryani"].map((name) => ({ dish_id: name, name, quantity: 1 }));
 
 type Mode = "guest" | "signup" | "login";
 const ACTION: Record<Mode, string> = { guest: "Try it now", signup: "Create account", login: "Log in" };
@@ -30,6 +36,7 @@ export function Welcome({ onDone }: { onDone(): Promise<void> }) {
 
   return (
     <div className="welcome">
+      <Leaf />
       <section className="pitch">
         <span className="logo"><img src="/leaf.svg" alt="" /> Twiggy</span>
         <h1>Say what you feel like. Genie finds it, you say yes.</h1>
@@ -37,6 +44,7 @@ export function Welcome({ onDone }: { onDone(): Promise<void> }) {
           Every dish is checked against your diet and allergies. You see the full order first, and
           nothing is placed until you agree.
         </p>
+        <Plate bowls={SAMPLE} />
       </section>
       <form onSubmit={(event) => void submit(event)}>
         <div className="modes" role="group" aria-label="How to start">
@@ -67,9 +75,10 @@ export function Welcome({ onDone }: { onDone(): Promise<void> }) {
         )}
         {mode !== "login" && <ProfileFields value={profile} onChange={setProfile} />}
         {problem && <p className="problem" role="alert">{problem}</p>}
-        <button className="primary" disabled={busy}>{busy ? "One moment…" : ACTION[mode]}</button>
+        <button className="go big" disabled={busy}>{busy ? "One moment…" : ACTION[mode]}</button>
         {mode === "guest" && <p className="quiet">No email needed. Your guest account stays in this browser for 7 days.</p>}
       </form>
+      <Warmup />
     </div>
   );
 }
