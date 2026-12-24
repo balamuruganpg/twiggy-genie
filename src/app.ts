@@ -12,6 +12,7 @@ import { genieRoutes } from "./genie/route.js";
 import { accountRoutes } from "./http/account.js";
 import { cleanForwardedFor } from "./http/client-address.js";
 import { handleErrors } from "./http/errors.js";
+import { orderStream } from "./http/order-stream.js";
 import { orderingRoutes } from "./http/ordering.js";
 import { mcpRoutes } from "./mcp/route.js";
 import { timeRequests } from "./timing.js";
@@ -55,6 +56,7 @@ export async function buildApp(ctx: Context, options: AppOptions = {}) {
   app.get("/health", async () => ({ ok: true }));
   accountRoutes(app, ctx, options.secureCookies ?? false);
   orderingRoutes(app, ctx);
+  orderStream(app, ctx);
   mcpRoutes(app, ctx);
 
   const genie = createGenie({
