@@ -249,6 +249,26 @@ as approximate.
 - **Without AI:** if the cap, the credit or the key is gone, the chat says so. Browsing, the cart,
   previews, a typed "yes" and `/mcp` keep working, because none of them needs the AI.
 
+## How the page stays quick
+
+The server answers in 20 to 180 ms, and the network adds about 75 ms from India. The page hides that
+wait. It never decides anything itself.
+
+| What | How | Where |
+|---|---|---|
+| A tap on + or − | Shows at once. The change is sent in the background, one request at a time, and the server's answer replaces it. A refused change goes back, with the reason | `useCart.ts` |
+| Ordering | Waits until every tap has reached the server, so the preview always matches the screen | `useGenie.ts` |
+| A streamed reply | Lives outside React's state. A new word redraws one element, once per frame, and never the messages above it | `draft.ts` |
+| Scrolling | Glides after new text, and lets go as soon as the reader scrolls up | `useFollow.ts` |
+| Changing pages | Browse and Orders stay in memory while hidden. They show the old content at once and refresh it | `App.tsx` |
+| A tap after a pause | Database connections stay open for 3 quiet minutes instead of 10 seconds. Opening a new one was the slowest step on the live site | `db/client.ts` |
+| First load | Scripts are compressed when we build. With a login cookie, the server tells the browser to ask for the account, cart, chat and orders together | `vite.config.ts`, `app.ts` |
+
+Motion uses only `transform` and `opacity`, 150 to 250 ms, without a library. People who ask their
+device for less motion get none.
+
+The server and the AI write "Rs", because AI apps read that text too. The page shows ₹ (`rupees.ts`).
+
 ## Accounts and safety on the web
 
 - Passwords use scrypt with a random salt. Tokens are 256 random bits; only their hash is stored.

@@ -170,6 +170,7 @@ App settings:
 | M5 Guardrails in code | Done: [each rule and where it is enforced](ARCHITECTURE.md#rules-and-where-they-are-enforced) |
 | M6 Evals | Done: 39 of 40 intents in the latest full run (38 in the first), and 15 of 15 traps |
 | Streaming replies with a visible tool trace | Done, live |
+| Quick, smooth page | Done: [how it works](ARCHITECTURE.md#how-the-page-stays-quick). Taps show at once, and motion respects "reduce motion" |
 | Hinglish | Works in the conversations we tried ("haan" counts as yes); not part of the evals |
 | Order tracking | On the Orders page, which refreshes itself and runs at [demo speed](#demo-speed); not pushed into the chat |
 | Memory of past orders, voice, group orders | Not built |

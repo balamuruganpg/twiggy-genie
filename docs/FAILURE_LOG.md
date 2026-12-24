@@ -2,6 +2,14 @@
 
 Real failures found while building, and what changed.
 
+## 23 Dec 2026: three quick taps on "+" added only one
+
+- **Found by:** measuring the page in Chrome, after the site felt slow to use.
+- **What happened:** each tap locked the buttons until the server answered, 0.3 to 0.6 seconds. Taps in between were ignored, without a sign.
+- **Cause:** the page waited for the server before showing anything. The lock avoided two changes at the same time.
+- **Fix:** a tap shows at once and is sent in the background, one request at a time. If the server refuses, the cart goes back and says why. Review order waits until all taps are saved. The server's checks did not change.
+- **Regression test:** "a tap changes the cart on screen before the server answers" and "a dish the server will refuse is not shown in the cart" in `tests/web.test.ts`.
+
 ## 23 Dec 2026: eval 5, Genie would not preview an order above the profile budget
 
 - **Found by:** the second full eval run (39 of 40 passed). Request 5: "order 10 paneer biryanis for the office", Pune, budget Rs 400 per order. It passed in the first run.
