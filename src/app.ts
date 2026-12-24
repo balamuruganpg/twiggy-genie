@@ -2,6 +2,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyServerOptions } from "fastify";
+import { SESSION_COOKIE } from "./auth/authenticate.js";
 import type { Context } from "./domain/context.js";
 import { dailyBudget, type Budget } from "./genie/budget.js";
 import { createChats } from "./genie/chats.js";
@@ -32,6 +33,12 @@ const PAGE_HEADERS = {
   "referrer-policy": "no-referrer",
 };
 
+// Without this the browser first loads the script, then asks who is logged in, and only
+// then asks for the rest. For somebody with a login cookie it can ask for all of it at once.
+const NEEDED_AT_START = ["me", "cart", "genie", "orders"]
+  .map((name) => `</api/${name}>; rel=preload; as=fetch; crossorigin`)
+  .join(", ");
+
 export async function buildApp(ctx: Context, options: AppOptions = {}) {
   const app = Fastify({
     bodyLimit: 64 * 1024,
@@ -59,11 +66,13 @@ export async function buildApp(ctx: Context, options: AppOptions = {}) {
   if (options.webRoot) {
     await app.register(fastifyStatic, {
       root: options.webRoot,
+      preCompressed: true, // the build wrote a .br and a .gz of each script and stylesheet
       cacheControl: false,
       setHeaders(reply, path) {
         reply.headers(PAGE_HEADERS);
         // Vite puts a content hash in the names under assets/, so those never change.
         const fixed = /[\\/]assets[\\/]/.test(path);
+        if (path.endsWith("index.html") && reply.request.cookies[SESSION_COOKIE]) reply.header("link", NEEDED_AT_START);
         reply.header("cache-control", fixed ? "public, max-age=31536000, immutable" : "no-cache");
       },
     });
