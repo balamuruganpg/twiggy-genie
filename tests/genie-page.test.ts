@@ -1,11 +1,12 @@
-// The plain functions behind the Genie page: which cards it shows, which picture a dish
-// gets and where the rider is. The page itself is checked in a browser.
+// The plain functions behind the pages: which cards they show, which picture a dish gets,
+// where the rider is and what is saved from the profile. The pages are checked in a browser.
 import { existsSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
 import { loadCatalog } from "../src/catalog/load.js";
-import { api, type Item, type Order } from "../web/src/api.js";
-import { foundDishes, toBlocks, type ToolItem } from "../web/src/chat-view.js";
+import { api, moment, type Account, type Item, type Order } from "../web/src/api.js";
+import { dishesOf, foundDishes, toBlocks, type ToolItem } from "../web/src/chat-view.js";
 import { pictureName } from "../web/src/dish-picture.js";
+import { changesIn } from "../web/src/profile-changes.js";
 import { progress, stageOf } from "../web/src/track.js";
 
 const dish = (id: string, more = {}) => ({ id, name: `Dish ${id}`, price: 100, can_add: true, reasons: [], ...more });
@@ -90,4 +91,35 @@ test("too many messages: the page says in plain words how long to wait", async (
   vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error }), { status: 429 }));
   await expect(api("GET", "/cart")).rejects.toMatchObject({ message: "That was a lot in a short time.", hint: "Try again in 41 seconds." });
   vi.unstubAllGlobals();
+});
+
+test("Browse shows every dish of a menu, also those the user must not have", () => {
+  const blocked = dish("d2", { can_add: false, reasons: ["Dish d2 contains or may contain peanut."] });
+  const cards = dishesOf(menu("A", [dish("d1"), blocked]) as Parameters<typeof dishesOf>[0]);
+  expect(cards.map((c) => [c.id, c.can_add, c.restaurant.name])).toEqual([["d1", true, "Kitchen A"], ["d2", false, "Kitchen A"]]);
+  expect(cards[1]!.reasons).toEqual(blocked.reasons);
+});
+
+describe("saving the profile", () => {
+  const saved: Account = {
+    email: null, name: "Asha", diet: "veg", allergens: ["peanut", "sesame"], budget: 500,
+    city: "Pune", address_line: "1 Test Road", lat: 18.5, lng: 73.8,
+  };
+  test("nothing changed: nothing to save, whatever the order or the spaces", () => {
+    expect(changesIn({ ...saved, allergens: ["sesame", "peanut"], name: " Asha " }, saved, null)).toBeNull();
+  });
+  test("an allergy that was added or removed is always a change", () => {
+    expect(changesIn({ ...saved, allergens: ["peanut", "sesame", "dairy"] }, saved, null)?.allergens).toEqual(["peanut", "sesame", "dairy"]);
+    expect(changesIn({ ...saved, allergens: [] }, saved, null)?.allergens).toEqual([]);
+  });
+  test("the address is sent only when it changes, so the stored location is not lost", () => {
+    expect(changesIn({ ...saved, budget: null }, saved, null)).toEqual({ name: "Asha", diet: "veg", allergens: saved.allergens, budget: null });
+    expect(changesIn({ ...saved, address_line: "" }, saved, null)).toMatchObject({ city: "Pune", address_line: null });
+    expect(changesIn(saved, saved, { lat: 1, lng: 2 })).toMatchObject({ address_line: "1 Test Road", lat: 1, lng: 2 });
+  });
+});
+
+test("an older order says its date, one of today only the time", () => {
+  expect(moment(new Date().toISOString())).toMatch(/^at \d/);
+  expect(moment("2026-12-21T06:30:00.000Z")).toMatch(/^on 21 Dec at \d/);
 });

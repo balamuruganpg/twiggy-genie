@@ -72,7 +72,7 @@ export function useCart() {
   useEffect(() => void actions.load(), [actions]);
 
   const cart = useMemo(() => saved && withChanges(saved, changes), [saved, changes]);
-  return { cart, changes, problem, ...actions };
+  return { cart, problem, ...actions };
 }
 
 export type CartState = ReturnType<typeof useCart>;

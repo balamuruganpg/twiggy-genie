@@ -24,15 +24,15 @@ function menusIn({ ok, name, result }: ToolItem): Menu[] {
   return name === "get_menu" ? [result as Menu] : [];
 }
 
+/** The dishes of one restaurant, each with what its card needs to know about the restaurant. */
+export const dishesOf = ({ dishes, id, name, city, is_open, eta_is_approximate }: Menu): FoundDish[] =>
+  dishes.map((dish) => ({ ...dish, restaurant: { id, name, city, is_open }, eta_is_approximate }));
+
 /** The best dish of each restaurant first, then the second best, so the first cards differ. */
 function inTurn(menus: Menu[]): FoundDish[] {
-  const longest = Math.max(0, ...menus.map((menu) => menu.dishes.length));
-  return Array.from({ length: longest }, (_, i) => i).flatMap((i) =>
-    menus.flatMap(({ dishes, id, name, city, is_open, eta_is_approximate }) => {
-      const dish = dishes[i];
-      return dish?.can_add ? [{ ...dish, restaurant: { id, name, city, is_open }, eta_is_approximate }] : [];
-    }),
-  );
+  const all = menus.map(dishesOf);
+  const longest = Math.max(0, ...all.map((dishes) => dishes.length));
+  return Array.from({ length: longest }, (_, i) => i).flatMap((i) => all.flatMap((dishes) => (dishes[i]?.can_add ? [dishes[i]] : [])));
 }
 
 const withoutSize = (name: string) => name.replace(/ \([^)]*\)/g, "");

@@ -1,5 +1,5 @@
 import { motion, MotionConfig } from "motion/react";
-import { Activity, useCallback, useEffect, useRef, useState } from "react";
+import { Activity, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, errorText, type Account } from "./api.js";
 import { Account as AccountPage } from "./Account.js";
 import { Leaf } from "./art.js";
@@ -82,7 +82,7 @@ function Shop({ account, isNew, onAccount, onLogout }: {
   const [tab, setTab] = useState<Tab>("Genie");
   const plate = useRef<HTMLDivElement>(null);
   const orders = useOrders();
-  const { cart, changes, problem, change, show, load, settled, empty } = useCart();
+  const { cart, problem, change, show, load, settled, empty } = useCart();
   const genie = useGenie({ isNew, onCart: show, onOrder: orders.put, cartSaved: settled, loadOrders: orders.load });
   const { cartChanged, preview, say, reset } = genie.actions;
   useEffect(() => {
@@ -92,17 +92,16 @@ function Shop({ account, isNew, onAccount, onLogout }: {
   const setQuantity = useCallback((dishId: string, by: 1 | -1, dish?: NewDish) => {
     void change(dishId, by, dish).then((accepted) => accepted && cartChanged());
   }, [change, cartChanged]);
-  const table: Table = {
-    cart,
-    busy: genie.busy,
-    add({ id, name, price, restaurant }, picture) {
-      // The server refuses a dish from a second restaurant, so do not throw it.
-      const fits = !cart?.restaurant || cart.restaurant.id === restaurant.id;
-      if (fits && picture && plate.current) fly(id, picture, plate.current);
-      setQuantity(id, 1, { id, name, price, restaurant });
-    },
-    less: (dishId) => setQuantity(dishId, -1),
-  };
+  const kitchen = useRef<string | undefined>(undefined); // whose food is on the thali
+  useEffect(() => void (kitchen.current = cart?.restaurant?.id), [cart]);
+  const add = useCallback<Table["add"]>(({ id, name, price, restaurant }, picture) => {
+    // The server refuses a dish from a second restaurant, so do not throw it.
+    const fits = !kitchen.current || kitchen.current === restaurant.id;
+    if (fits && picture && plate.current) fly(id, picture, plate.current);
+    setQuantity(id, 1, { id, name, price, restaurant });
+  }, [setQuantity]);
+  const less = useCallback((dishId: string) => setQuantity(dishId, -1), [setQuantity]);
+  const table = useMemo<Table>(() => ({ cart, busy: genie.busy, add, less }), [cart, genie.busy, add, less]);
 
   // The order on the plate: one that is on its way, or the one that just arrived.
   const [followed, setFollowed] = useState<string | null>(null);
@@ -131,7 +130,7 @@ function Shop({ account, isNew, onAccount, onLogout }: {
       <main>
         <Chat genie={genie} name={account.name} isShown={tab === "Genie"} ideasOnPlate={scene === "ideas"} orders={orders} table={table} />
         <Activity mode={tab === "Orders" ? "visible" : "hidden"}><Orders {...orders} /></Activity>
-        {tab === "Profile" && (
+        <Activity mode={tab === "Profile" ? "visible" : "hidden"}>
           <AccountPage
             account={account}
             onChange={(changed) => {
@@ -141,9 +140,9 @@ function Shop({ account, isNew, onAccount, onLogout }: {
             }}
             onLogout={onLogout}
           />
-        )}
+        </Activity>
         <Activity mode={tab === "Browse" ? "visible" : "hidden"}>
-          <Browse account={account} cart={cart} changes={changes} problem={problem} setQuantity={setQuantity} />
+          <Browse account={account} table={table} />
         </Activity>
       </main>
       <Thali
