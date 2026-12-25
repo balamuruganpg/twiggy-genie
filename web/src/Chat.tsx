@@ -1,7 +1,7 @@
 import { motion, stagger } from "motion/react";
 import { memo, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { clock, type Item, type Order, type PendingView } from "./api.js";
-import { foundDishes, toBlocks, type ToolRow } from "./chat-view.js";
+import { foundDishes, groupSteps, sumUp, toBlocks, type ToolRow } from "./chat-view.js";
 import { dishPicture } from "./dish-picture.js";
 import { Dishes, type Table } from "./Dishes.js";
 import type { Draft } from "./draft.js";
@@ -70,7 +70,7 @@ export function Chat({ genie, name, isShown, ideasOnPlate, orders, table }: Prop
         {!loaded && <Placeholder label="Loading your chat" cards={2} />}
         {loaded && rows.length === 0 && !busy && <Hello name={name} ideasOnPlate={ideasOnPlate} onAsk={actions.say} />}
         {blocks.map((block) => {
-          if (block.type === "steps") return <Steps key={block.key} rows={block.rows} />;
+          if (block.type === "steps") return <Steps key={block.key} rows={block.rows} isFolded={block.isFolded} />;
           if (block.type === "dishes") return <Dishes key={block.key} dishes={block.dishes} still={block.still} table={table} />;
           const { item, still } = block.row;
           if (item.type === "order") {
@@ -260,21 +260,36 @@ function Content({ item, active, busy, actions }: ItemProps) {
   }
 }
 
-/** What Genie really did: one line for each tool call, which opens to show its data. */
-const Steps = memo(function Steps({ rows }: { rows: ToolRow[] }) {
-  return <ul className="steps">{rows.map((row) => <Step key={row.key} item={row.item} still={row.still} />)}</ul>;
+/** What Genie really did. Each line opens to show its data; many steps are one line that opens to show them all. */
+const Steps = memo(function Steps({ rows, isFolded }: { rows: ToolRow[]; isFolded: boolean }) {
+  const [open, setOpen] = useState(false);
+  const all = () => groupSteps(rows).map((group) => <Step key={group[0]!.key} group={group} />);
+  if (!isFolded) return <ul className="steps">{all()}</ul>;
+  return (
+    <div className="steps">
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary><Tick ok={rows.some(({ item }) => item.ok)} still={rows[0]!.still} /><span>{sumUp(rows)}</span></summary>
+        {open && <ul className="steps">{all()}</ul>}
+      </details>
+    </div>
+  );
 }, (before, after) => before.rows.length === after.rows.length && before.rows.every((row, i) => row === after.rows[i]));
 
-function Step({ item, still }: Pick<ToolRow, "item" | "still">) {
+function Step({ group }: { group: ToolRow[] }) {
   const [open, setOpen] = useState(false); // the data can be long, so it is built only when opened
+  const { item, still } = group[0]!;
+  const data = () => [...new Set(group.map(({ item: { input, result } }) => JSON.stringify({ input, result }, null, 2)))];
   return (
     <motion.li initial={still ? false : { opacity: 0, x: -36 }} animate={{ opacity: 1, x: 0 }} transition={soft}>
-      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary><Tick ok={item.ok} still={still} /><span>{item.label}</span></summary>
+      <details onToggle={(event) => { event.stopPropagation(); setOpen(event.currentTarget.open); }}>
+        <summary>
+          <Tick ok={item.ok} still={still} /><span>{item.label}</span>
+          {group.length > 1 && <b className="times">{group.length} times</b>}
+        </summary>
         {open && (
           <>
             <p><code>{item.name}</code></p>
-            <pre tabIndex={0}>{JSON.stringify({ input: item.input, result: item.result }, null, 2)}</pre>
+            {data().map((text) => <pre key={text} tabIndex={0}>{text}</pre>)}
           </>
         )}
       </details>

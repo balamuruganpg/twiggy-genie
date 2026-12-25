@@ -13,10 +13,12 @@ export interface FoundDish extends Dish {
 }
 export type Block =
   | { type: "item"; key: string; row: Row }
-  | { type: "steps"; key: string; rows: ToolRow[] }
+  | { type: "steps"; key: string; rows: ToolRow[]; isFolded: boolean }
   | { type: "dishes"; key: string; dishes: FoundDish[]; still: boolean };
 
 const MAX_CARDS = 8;
+const MAX_STEPS = 3; // a reply with more shows them as one line
+const CHANGES = new Set(["add_to_cart", "place_order", "cancel_order", "remember_limits"]); // the other tools only look
 
 function menusIn({ ok, name, result }: ToolItem): Menu[] {
   if (!ok) return [];
@@ -68,6 +70,30 @@ export function foundDishes(tools: ToolItem[], said = ""): FoundDish[] {
   return [...unique.values()].slice(0, MAX_CARDS);
 }
 
+/** Steps that read the same share a line. A change joins only the step just before it, so the order stays true. */
+export function groupSteps(rows: ToolRow[]): ToolRow[][] {
+  const groups: ToolRow[][] = [];
+  for (const row of rows) {
+    const { name, label, ok } = row.item;
+    const group = (CHANGES.has(name) ? groups.slice(-1) : groups)
+      .find(([first]) => first!.item.name === name && first!.item.label === label && first!.item.ok === ok);
+    if (group) group.push(row);
+    else groups.push([row]);
+  }
+  return groups;
+}
+
+/** The one line for many steps. It never says "checked" when something was changed. */
+export function sumUp(rows: ToolRow[]): string {
+  const failed = rows.filter(({ item }) => !item.ok).length;
+  const what = rows.some(({ item }) => CHANGES.has(item.name)) ? `Took ${rows.length} steps` : `Checked ${rows.length} things`;
+  return failed > 0 ? `${what}, ${failed} did not work` : what;
+}
+
+/** A saved chat does not say where a reply began: at a message, or at a button on one of these cards. */
+export const startsTurn = (item: Item, before: Item | undefined) =>
+  item.type === "user" || (before !== undefined && ["preview", "approval", "order", "cancel"].includes(before.type));
+
 const isTool = (row: Row | undefined): row is ToolRow => row?.item.type === "tool";
 
 /** `running`: Genie is still busy with the last turn, so it may search again. */
@@ -78,6 +104,7 @@ export function toBlocks(rows: Row[], running: boolean): Block[] {
     const turn = rows.slice(from, end === -1 ? undefined : end);
     from += turn.length;
     const tools = turn.filter(isTool);
+    const isFolded = tools.length > MAX_STEPS; // then all steps of the reply stand where the first one was
     const isOpen = running && from === rows.length && ["user", "tool", "assistant"].includes(turn.at(-1)!.item.type);
     const said = turn.map(({ item }) => (item.type === "assistant" ? item.text : "")).join("\n");
     const dishes = isOpen ? [] : foundDishes(tools.map((row) => row.item), said);
@@ -88,8 +115,10 @@ export function toBlocks(rows: Row[], running: boolean): Block[] {
     turn.forEach((row, i) => {
       if (isTool(row)) {
         const last = blocks.at(-1);
-        if (last?.type === "steps" && isTool(turn[i - 1])) last.rows.push(row);
-        else blocks.push({ type: "steps", key: `s${row.key}`, rows: [row] });
+        if (isFolded) {
+          if (row === tools[0]) blocks.push({ type: "steps", key: `s${row.key}`, rows: tools, isFolded });
+        } else if (last?.type === "steps" && isTool(turn[i - 1])) last.rows.push(row);
+        else blocks.push({ type: "steps", key: `s${row.key}`, rows: [row], isFolded });
       } else blocks.push({ type: "item", key: `i${row.key}`, row });
       if (row === lastSearch) waiting = true;
       const next = turn[i + 1];

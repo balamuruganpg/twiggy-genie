@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, ApiError, errorText, genieTurn, savedChat, type Cart, type Item, type Order, type PendingView } from "./api.js";
+import { startsTurn } from "./chat-view.js";
 import { createDraft } from "./draft.js";
 import { inRupees } from "./rupees.js";
 
@@ -11,9 +12,8 @@ interface State { rows: Row[]; pending: PendingView; busy: boolean; status: stri
 let lastKey = 0;
 let turn = 0;
 const row = (item: Item, still = false): Row => ({ key: ++lastKey, item, still, turn });
-/** A saved chat does not say where a turn began, but each message of the person starts one. */
-const savedRow = (item: Item): Row => {
-  if (item.type === "user") turn++;
+const savedRow = (item: Item, i: number, all: Item[]): Row => {
+  if (startsTurn(item, all[i - 1])) turn++;
   return row(item, true);
 };
 

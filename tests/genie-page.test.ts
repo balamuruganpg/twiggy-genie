@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
 import { loadCatalog } from "../src/catalog/load.js";
 import { api, moment, type Account, type Item, type Order } from "../web/src/api.js";
-import { dishesOf, foundDishes, toBlocks, type ToolItem } from "../web/src/chat-view.js";
+import { dishesOf, foundDishes, groupSteps, startsTurn, sumUp, toBlocks, type ToolItem, type ToolRow } from "../web/src/chat-view.js";
 import { pictureName } from "../web/src/dish-picture.js";
 import { changesIn } from "../web/src/profile-changes.js";
 import { progress, stageOf } from "../web/src/track.js";
@@ -64,6 +64,38 @@ describe("the order of a chat", () => {
     const blocks = toBlocks(items.map((item, key) => ({ key, item, still: true, turn: 1 })), false);
     expect(blocks.flatMap((b) => (b.type === "item" ? [b.row.key] : b.type === "steps" ? b.rows.map((r) => r.key) : []))).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(blocks.filter((b) => b.type === "dishes")).toHaveLength(1);
+  });
+});
+
+describe("many steps in one reply", () => {
+  const user: Item = { type: "user", text: "biryani" }, answer: Item = { type: "assistant", text: "Here." }, preview = { type: "preview" } as Item;
+  const step = (label: string, name = "search_restaurants", ok = true) => ({ ...tool(name, { restaurants: [] }, {}, ok), label });
+  const rowsOf = (items: Item[], turn = 1) => items.map((item, i) => ({ key: turn * 100 + i, item, still: true, turn }));
+  const stepsIn = (rows: ReturnType<typeof rowsOf>) => toBlocks(rows, false).flatMap((b) => (b.type === "steps" ? [[b.isFolded, b.rows.length]] : []));
+  const lines = (items: Item[]) => groupSteps(rowsOf(items) as ToolRow[]).map((group) => [group[0]!.item.label, group.length]);
+
+  test("three stay as they are; from four on they are one line, also around Genie's words", () => {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((label) => step(label)) as [Item, Item, Item, Item];
+    expect(stepsIn(rowsOf([user, a, b, answer, c]))).toEqual([[false, 2], [false, 1]]);
+    expect(stepsIn(rowsOf([user, a, b, answer, c, d, preview]))).toEqual([[true, 4]]);
+    expect(stepsIn([...rowsOf([user, a, b, c]), ...rowsOf([d], 2)])).toEqual([[false, 3], [false, 1]]); // two replies
+  });
+  test("the same step is one line with a count, and a change keeps its place", () => {
+    expect(lines([step("biryani"), step("dosa"), step("dosa"), step("biryani")])).toEqual([["biryani", 2], ["dosa", 2]]);
+    const two = step("Changed Dosa to 2", "add_to_cart"), one = step("Changed Dosa to 1", "add_to_cart");
+    expect(lines([two, two, one, two])).toEqual([["Changed Dosa to 2", 2], ["Changed Dosa to 1", 1], ["Changed Dosa to 2", 1]]);
+    expect(lines([step("dosa"), step("dosa", undefined, false)])).toHaveLength(2); // one worked, one did not
+  });
+  test("the line says what happened, also when something was changed or refused", () => {
+    const say = (...items: Item[]) => sumUp(rowsOf(items) as ToolRow[]);
+    expect(say(...Array.from({ length: 7 }, () => step("dosa")))).toBe("Checked 7 things");
+    expect(say(step("a"), step("b"), step("add", "add_to_cart"), step("c"))).toBe("Took 4 steps");
+    expect(say(step("a"), step("b"), step("add", "add_to_cart", false), step("c"))).toBe("Took 4 steps, 1 did not work");
+  });
+  test("after a reload, ordering with the button is not part of the reply before it", () => {
+    expect(startsTurn(step("Placed the order", "place_order"), preview)).toBe(true);
+    expect(startsTurn(step("dosa"), answer)).toBe(false);
+    expect(startsTurn(user, answer)).toBe(true);
   });
 });
 

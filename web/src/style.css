@@ -112,12 +112,16 @@ nav [aria-current] { color: #fff; }
 .notice.problem, .notice.paused { border-left: 0.5rem solid var(--chilli); }
 
 .steps { display: grid; gap: 0.4rem; justify-items: start; }
-.steps li { max-width: 100%; background: #fffffff0; border-radius: 1.3rem; }
+.steps li, .steps > details { max-width: 100%; background: #fffffff0; border-radius: 1.3rem; }
 .steps summary { display: flex; align-items: center; gap: 0.6rem; padding: 0.42rem 1rem 0.42rem 0.5rem; cursor: pointer; font-weight: 650; line-height: 1.2; border-radius: 1.3rem; }
 .steps summary::-webkit-details-marker { display: none; }
 .steps summary::after { content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin: -0.2rem 0 0 0.2rem; border: solid var(--quiet); border-width: 0 2.5px 2.5px 0; rotate: 45deg; }
-.steps [open] summary::after { rotate: -135deg; margin-top: 0.2rem; }
+.steps [open] > summary::after { rotate: -135deg; margin-top: 0.2rem; }
 .steps details > :not(summary) { margin: 0 1rem 0.8rem; animation: rise 0.35s var(--spring); }
+.steps details > p { margin-top: 0.4rem; }
+.steps .steps { gap: 0.2rem; }
+.steps details > .steps { margin: 0 0.4rem 0.5rem; }
+.times { flex: none; padding: 0.1rem 0.6rem; border-radius: 1rem; background: var(--mango); font-size: 0.85em; }
 .tick { width: 1.7rem; height: 1.7rem; flex: none; }
 .tick circle { transform-box: fill-box; transform-origin: center; }
 .tick .disc { fill: var(--leaf); }
