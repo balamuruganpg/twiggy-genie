@@ -88,7 +88,7 @@ nav i { position: absolute; inset: 0; border-radius: 99px; background: var(--ink
 nav span { position: relative; }
 nav [aria-current] { color: #fff; }
 .shop > main { grid-area: main; z-index: 2; min-height: 0; min-width: 0; }
-.view { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2a103350 #0000; }
+.view { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2a103350 #0000; mask-image: linear-gradient(#0000, #000 1.6rem); }
 
 /* Chat */
 .chat { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; overflow: clip; }
@@ -257,15 +257,13 @@ nav [aria-current] { color: #fff; }
 form { display: grid; gap: 1.1rem; }
 fieldset { border: 0; padding: 0; display: grid; gap: 0.6rem; min-width: 0; }
 legend, .field { font-weight: 700; }
-legend { margin-bottom: 0.4rem; }
+legend { margin-bottom: 0.4rem; padding: 0; }
 .field { display: grid; gap: 0.3rem; min-width: 0; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
 .choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .choices label { position: relative; cursor: pointer; }
-.choices input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .choices span { display: block; padding: 0.5rem 1rem 0.4rem; border: 2px solid #2a103366; border-radius: 99px; background: #fff; font-weight: 700; line-height: 1.2; transition: scale 0.3s var(--spring); }
 .choices input:checked + span { background: var(--leaf); border-color: var(--leaf); color: #fff; scale: calc(1 + 0.05 * var(--move)); }
-.choices input:focus-visible + span { outline: 3px solid var(--brinjal); outline-offset: 3px; }
 
 /* First visit */
 .welcome { position: relative; min-height: 100dvh; overflow: hidden; overflow: clip; display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 34rem); align-items: center; gap: 2rem; padding: 1.5rem clamp(1rem, 4vw, 3.5rem); background: radial-gradient(circle at 24% 60%, #ffe07a 0, var(--mango) 46%, #ffae12 100%); }
@@ -287,28 +285,73 @@ legend { margin-bottom: 0.4rem; }
 .warmup .flying div { transform: rotate(33deg) scale(0.7); }
 
 /* Orders, Profile, Browse */
-.page { max-width: 48rem; padding: 1.2rem 1.4rem 3rem clamp(1rem, 4vw, 3.5rem); display: grid; gap: 1.1rem; }
-.page.narrow { max-width: 42rem; }
-.narrow > form, article { padding: 1.2rem 1.3rem; border-radius: 1.8rem; background: #fff; box-shadow: 0 26px 40px -24px #1b0a22b0; }
-.page.narrow > button, .narrow form > button { justify-self: start; }
-.narrow form > button:not(.go) { background: var(--soft); }
-.narrow > h2 { margin-top: 1rem; }
-.filters { grid-template-columns: 1fr 7rem auto auto; align-items: center; gap: 0.6rem; }
-.filters label { display: flex; align-items: center; gap: 0.4rem; white-space: nowrap; font-weight: 700; }
-.filters [type="checkbox"] { width: 1.3rem; height: 1.3rem; accent-color: var(--leaf); }
-.results { display: grid; gap: 1.1rem; transition: opacity 150ms; }
+.page { max-width: 49rem; padding: 1.8rem 1.4rem 3rem clamp(1rem, 4vw, 3.5rem); display: grid; gap: 1.3rem; }
+.page h1 { font-size: clamp(2.6rem, 4.6vw, 4.2rem); line-height: 0.94; letter-spacing: -0.035em; }
+.page .receipt { max-width: none; }
+.list { display: grid; gap: 1.3rem; }
+/* One after another, each time the page is opened. */
+.list > li, .profile > fieldset, .page > .receipt { animation: rise 0.5s var(--spring) backwards; }
+.list > :nth-child(2), .profile > :nth-child(2) { animation-delay: 0.07s; }
+.list > :nth-child(3), .profile > :nth-child(3) { animation-delay: 0.14s; }
+.list > :nth-child(n + 4), .profile > :nth-child(n + 4) { animation-delay: 0.21s; }
+
+.receipt.placed li b { font-size: 1.1rem; }
+.past { grid-template-columns: 7rem minmax(0, 1fr) auto; align-items: center; gap: 0.4rem 1.2rem; padding-block: 1rem; }
+.past > div:not(.small) { display: grid; gap: 0.25rem; line-height: 1.25; }
+.past > strong { font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.outcome { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; }
+.small { width: 7rem; }
+.small .steel { box-shadow: 0 12px 16px -8px #1b0a2299; }
+.small .served b { min-width: 1.4rem; height: 1.4rem; padding-inline: 0.2rem; font-size: 0.85rem; }
+.small .others { font-size: 1.1rem; }
+.off .small { filter: grayscale(1); opacity: 0.65; }
+
+.profile { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.3rem; }
+.wide, .save { grid-column: 1 / -1; }
+fieldset.receipt { align-content: start; justify-items: stretch; gap: 0.8rem; border: 0; padding: 1.3rem 1.4rem; }
+.receipt > legend { float: left; margin: 0; } /* so it stands inside the card's padding */
+.diets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; }
+.diets label { position: relative; cursor: pointer; }
+.diets input, .choices input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.diets span { display: grid; justify-items: center; gap: 0.35rem; padding: 0.7rem 0.3rem 0.5rem; border-radius: 1.4rem; background: var(--soft); font-size: 1.15rem; font-weight: 800; line-height: 1.1; text-align: center; transition: background 0.2s, color 0.2s; }
+.diets img { width: min(7rem, 92%); transition: scale 0.45s var(--spring), rotate 0.45s var(--spring); }
+.diets input:checked + span { background: var(--leaf); color: #fff; box-shadow: 0 16px 24px -14px #0a6b3bd0; }
+.diets input:checked + span img { scale: calc(1 + 0.12 * var(--move)); rotate: calc(40deg * var(--move)); }
+.diets input:focus-visible + span, .choices input:focus-visible + span { outline: 3px solid var(--brinjal); outline-offset: 3px; }
+.amount { display: flex; align-items: center; gap: 0.5rem; font-size: 2.2rem; font-weight: 800; }
+.amount input:not([type="radio"]) { min-height: 3.6rem; font-size: 2rem; font-weight: 800; }
+.address { display: grid; grid-template-columns: minmax(0, 1fr) 11rem auto; align-items: end; gap: 0.8rem; }
+.soft { background: var(--soft); min-height: 3rem; }
+.save { position: sticky; bottom: 1rem; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.2rem; padding: 0.5rem 0.5rem 0.5rem 1.4rem; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 700; line-height: 1.2; box-shadow: 0 20px 34px -12px #1b0a22c0; animation: rise 0.4s var(--spring); }
+.save .problem { color: #ffc9c0; }
+.save p:focus { outline: 0; }
+.save * { scroll-margin-bottom: -6.5rem; } /* the bar itself is always in view, so nothing needs to move for it */
+.save .go { flex: none; box-shadow: none; }
+.save :focus-visible { outline-color: #fff; }
+.on-profile .view { scroll-padding-bottom: 6.5rem; } /* a field that gets the focus is never under the save bar */
+
+.filters { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem; border-radius: 99px; background: #fff; box-shadow: 0 20px 34px -14px #1b0a2299; }
+.filters > input:not([type="checkbox"]) { flex: 1; min-width: 0; border: 0; padding-left: 1.2rem; border-radius: 99px; font-size: 1.1rem; }
+.filters .go { order: 1; box-shadow: none; }
+.limit { display: flex; align-items: center; gap: 0.3rem; font-weight: 700; white-space: nowrap; }
+.limit input:not([type="checkbox"]) { width: 5rem; min-height: 2.75rem; padding-inline: 0.7rem; }
+.filters .choices span { padding-block: 0.6rem 0.5rem; }
+.results { display: grid; gap: 2.4rem; transition: opacity 150ms; }
 .results.stale { opacity: 0.5; }
-article { display: grid; gap: 0.6rem; justify-items: start; }
-article > ul, article > ol, article > h2 { width: 100%; }
-article > button { background: var(--soft); }
-.order h2 { display: flex; justify-content: space-between; gap: 1rem; }
-.dish { display: grid; grid-template-columns: auto 1fr auto; gap: 0.75rem; align-items: start; padding: 0.7rem 0; border-top: 2px solid var(--line); }
-.dish > div { display: grid; line-height: 1.3; }
-.dish button { background: var(--mango); }
-.dish .mark { margin-top: 0.15rem; }
-.blocked strong { color: var(--quiet); font-weight: 600; }
-.reason { font-size: 0.95rem; }
-.dish .reason { color: #a81d0a; }
+.restaurant {
+  display: grid; gap: 0.9rem; justify-items: center; min-width: 0;
+  /* Restaurants outside the screen cost nothing. The padding keeps shadows inside the box, which cuts them off. */
+  content-visibility: auto; contain-intrinsic-size: auto 27rem; margin: 0 -1rem -2.4rem; padding: 0 1rem 2.4rem;
+}
+.restaurant .found { width: 100%; }
+.restaurant .kitchen { display: none; } /* it stands above the cards */
+.restaurant .card { display: flex; flex-direction: column; }
+.restaurant .buy { margin-top: auto; padding-top: 0.35rem; }
+.board { justify-self: start; max-width: 100%; padding: 0.8rem 1.3rem 0.65rem; border-radius: 1.5rem; background: #fff; box-shadow: 0 14px 24px -16px #1b0a22b0; }
+.menu { box-shadow: 0 10px 20px -10px #2a103390; }
+.blocked { background: #fff; color: var(--ink); }
+.blocked .picture { filter: grayscale(1); opacity: 0.6; }
+.blocked .reason { color: #a81d0a; font-weight: 600; }
 
 @media (max-width: 60rem) {
   .logo { font-size: 1.45rem; }
@@ -318,7 +361,8 @@ article > button { background: var(--soft); }
   .shop { grid-template: "header" auto "main" minmax(0, 1fr) "table" auto "say" auto / minmax(0, 1fr); }
   .log { padding: 1.4rem 1rem 1rem; }
   .log > .whole { width: calc(100% + 2rem); margin-inline: -1rem; padding-inline: 1rem; overflow-x: clip; } /* the leaves of a placed order end at the screen's edge */
-  .page { padding: 0.8rem 1rem 2rem; }
+  .page { padding: 1.4rem 1rem 2rem; gap: 1.1rem; }
+  .profile, .list { gap: 1.1rem; }
 
   /* An empty chat: the words, then the plate with the ideas */
   .shop.ideas { grid-template-rows: auto auto minmax(0, 1fr) auto; }
@@ -374,8 +418,13 @@ article > button { background: var(--soft); }
   .found { width: auto !important; margin-inline: -1rem; max-width: none; justify-items: stretch; }
   .cards { display: flex; gap: 0.9rem; padding: 4.8rem 1rem 1.6rem; overflow: auto hidden; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
   .cards:not(.all) > :nth-child(n + 4) { display: grid; }
+  .restaurant .cards:not(.all) > :nth-child(n + 4) { display: flex; }
   .card { flex: 0 0 12.6rem; scroll-snap-align: center; }
   .more { display: none; }
+  /* A whole menu is too long to swipe: two cards beside each other */
+  .restaurant .cards.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 4rem 0.8rem; padding-top: 3.4rem; }
+  .restaurant .cards.all .card { padding: 4.9rem 0.8rem 0.8rem; border-radius: 1.5rem; }
+  .restaurant .cards.all .picture { width: 8rem; margin-left: -4rem; top: -3.2rem; }
   .on-phone { display: block; justify-self: center; width: min(52vw, 28dvh); margin: 1.4rem 0 1.1rem; }
   .bubble { max-width: 94%; }
   .receipt { padding: 1.1rem 1.1rem 1.2rem; }
@@ -393,8 +442,21 @@ article > button { background: var(--soft); }
   nav button { padding-inline: 0.6rem; font-size: 0.98rem; }
   .stages { grid-template-columns: 1fr 1fr; }
   .stages li { grid-template-columns: auto 1fr; align-items: center; }
-  .filters { grid-template-columns: 1fr 1fr; }
-  .filters input:first-child, .filters .go { grid-column: 1 / -1; }
+  .filters { flex-wrap: wrap; border-radius: 1.8rem; }
+  .filters .go { order: 0; }
+  .filters > input:not([type="checkbox"]) { flex: 1 0 9rem; }
+  .limit { margin-left: 0.9rem; }
+  .filters .choices { margin-left: auto; }
+  .profile { grid-template-columns: minmax(0, 1fr); }
+  fieldset.receipt { padding: 1.1rem; }
+  .diets { gap: 0.45rem; }
+  .diets span { padding: 0.5rem 0 0.4rem; font-size: 0.92rem; border-radius: 1.1rem; white-space: nowrap; }
+  .address { grid-template-columns: minmax(0, 1fr) auto; }
+  .address > .field:first-child { grid-column: 1 / -1; }
+  .past { grid-template-columns: 5.2rem minmax(0, 1fr); gap: 0.3rem 0.9rem; }
+  .past > strong { grid-column: 2; font-size: 1.4rem; }
+  .small { width: 5.2rem; }
+  .past > .small, .past > p { grid-row: 1 / 3; }
   .new { padding-inline: 0.8rem; }
 }
 /* Fades stay, and everything that travels, turns or grows stops. */

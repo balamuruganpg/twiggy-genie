@@ -66,4 +66,10 @@ export async function genieTurn(path: string, body: unknown, onEvent: (event: Ge
 
 export const clock = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).replace(/\s/g, "\u00a0"); // "12:08 pm" stays on one line
+/** The time, and for another day also the date. */
+export const moment = (iso: string) => {
+  const at = new Date(iso);
+  if (at.toDateString() === new Date().toDateString()) return `at ${clock(iso)}`;
+  return `on ${at.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} at ${clock(iso)}`;
+};
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong.");

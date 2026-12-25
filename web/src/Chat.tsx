@@ -9,7 +9,7 @@ import { soft, Tick } from "./moves.js";
 import { Placeholder } from "./Placeholder.js";
 import { inRupees, money } from "./rupees.js";
 import { IDEAS } from "./Thali.js";
-import { OrderCard } from "./Tracker.js";
+import { Lines, OrderCard } from "./Tracker.js";
 import { useFollow } from "./useFollow.js";
 import type { Genie } from "./useGenie.js";
 import type { OrdersState } from "./useOrders.js";
@@ -213,11 +213,7 @@ function Content({ item, active, busy, actions }: ItemProps) {
       return (
         <div className="receipt">
           <h2>{preview.restaurant?.name}</h2>
-          <ul>
-            {preview.items.map((line) => (
-              <li key={line.dish_id}><img src={dishPicture(line.name)} alt="" /><span>{line.quantity} × {line.name}</span><b>{money(line.line_total)}</b></li>
-            ))}
-          </ul>
+          <Lines items={preview.items} />
           <p className="total"><span>Total</span><b>{money(preview.total)}</b></p>
           <p>
             To {address.address_line ?? `the centre of ${address.city}`}, in {preview.eta_is_approximate && "about "}
