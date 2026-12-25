@@ -12,6 +12,18 @@ while building, and what changed.
 
 **Try it:** ask Genie for "masala dosa under 300", then "make it two", then "yes".
 
+![Genie shows the order and waits for a yes](docs/screenshots/genie.jpg)
+
+| Following an order | Orders |
+|---|---|
+| ![The rider goes round the covered thali](docs/screenshots/tracking.jpg) | ![An order that is cooking, with its steps](docs/screenshots/orders.jpg) |
+| **Profile** | **Browse** |
+| ![Diet, allergies and budget as large buttons](docs/screenshots/profile.jpg) | ![Dishes as cards next to the thali](docs/screenshots/browse.jpg) |
+
+<img src="docs/screenshots/phone.jpg" width="260" alt="An order on a phone">
+
+Taken on the live site on 25 Dec 2026. The food drawings are our own.
+
 ## Setup
 
 Needs Node 22.9 or newer and a Postgres database (we use [Neon](https://neon.com)).
@@ -36,8 +48,12 @@ Checks: `npm run typecheck` and `npm run test:unit`.
 |---|---|---|
 | `demo@twiggy.example` | `twiggy-demo-2026` | veg, peanut allergy, Rs 500 budget, Bengaluru |
 
-This is a public, throwaway account with a shared cart. `npm run db:seed` resets it.
-Or choose Guest on the first page: that gives you a private account and cart without an email.
+"Demo login" on the first page opens this account in one click. Guest is the better way in: it gives you a
+private account and cart without an email.
+
+Everyone who uses the demo login shares its cart and orders, so do not enter anything private. Its profile
+is fixed and it cannot create an MCP token. Otherwise one visitor could remove the peanut allergy, or switch
+off the token of another. Chats are separate for each login. `npm run db:seed` restores it and empties its cart.
 
 ## How Genie works
 
@@ -46,7 +62,8 @@ Or choose Guest on the first page: that gives you a private account and cart wit
   Above the budget or Rs 2,000 it takes a second yes. Cancelling needs a yes as well.
 - **It asks at most one question in a row**, enforced in code. Then it must act and say what it assumed.
 - **Allergies said in chat** are saved for that chat and enforced by the same checks as the profile.
-- **Every tool call is shown**, with its input and result.
+- **Every tool call is shown**, with its input and result. More than three in one reply become one line,
+  such as "Checked 7 things", which opens to show them all.
 - **Spending is capped** at `AI_DAILY_CAP_USD` a day for everyone, counted in Postgres before each AI
   call, and `AI_MESSAGES_PER_VISITOR` for one address. When either is used up, the chat says so.
   Ordering by hand and `/mcp` do not use the AI, so they keep working.
@@ -71,11 +88,19 @@ This creates a new user with that profile and returns `{"token": "..."}`. Send i
 ## Connecting an MCP client
 
 The server is at `/mcp` (Streamable HTTP, stateless). Every request needs a bearer token: an
-eval token from above, or one from `POST /api/me/mcp-token` for your own account. For Claude Code:
+eval token from above, or one for your own account: "Use Twiggy in Claude or Cursor" on the website opens a
+card with the address, the setup for both, the 8 tools, and buttons to create or revoke your token. A revoked
+token is refused from the next request on. For Claude Code, in the folder where you want to use it:
 
 ```bash
 claude mcp add --transport http twiggy https://twiggy-genie.azurewebsites.net/mcp --header "Authorization: Bearer <token>"
+claude mcp list
 ```
+
+The second command should say `Connected`. The token is saved in Claude Code's own settings, not in the
+folder. Do not add `--scope project`: that writes the token to a file that could be committed.
+
+![The setup card: address, token, setup and tools](docs/screenshots/mcp.jpg)
 
 | Tool | What it does |
 |---|---|
@@ -110,19 +135,20 @@ order runs faster than its **quoted delivery time**, which stays realistic:
 | OUT_FOR_DELIVERY | After the cooking time, 10 times faster |
 | DELIVERED | After the travel time, 10 times faster: 4 to 10 minutes after ordering |
 
-`track_order` explains this in `demo_note`, and the Orders page shows the same text.
+`track_order` explains this in `demo_note`, and the web page shows the same text under each order.
 
 ## API
 
-Everything below needs a login cookie or a bearer token, except the first three rows.
+Everything below needs a login cookie or a bearer token, except the first four rows.
 
 | Request | What it does |
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout` | Accounts |
 | `POST /api/auth/guest` | Guest account: 5 per visitor in 10 minutes, 100 an hour in total |
 | `POST /api/eval/token` | New test user and token |
+| `GET /api/mcp/tools` | Names and descriptions of the MCP tools, for the setup card |
 | `GET`, `PATCH /api/me` | Read the profile, or change it (log-in only) |
-| `POST`, `DELETE /api/me/mcp-token` | Create or cancel the token for an MCP client (log-in only) |
+| `GET`, `POST`, `DELETE /api/me/mcp-token` | See if you have a token for an MCP client, create or revoke it (log-in only) |
 | `GET /api/restaurants` | Search: `query`, `city`, `cuisine`, `veg`, `min_price`, `max_price`, `min_rating`, `max_eta_minutes`, `min_spice`, `max_spice`, `limit` |
 | `GET /api/restaurants/:id/menu` | Full menu, marked safe or not for this user |
 | `GET /api/cart`, `POST /api/cart/items` | Read or change the cart |
@@ -131,8 +157,12 @@ Everything below needs a login cookie or a bearer token, except the first three 
 | `GET`, `DELETE /api/genie` | Read or clear the chat |
 | `POST /api/genie/messages`, `/preview`, `/confirm` | One Genie turn, streamed as server-sent events |
 | `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | List, track, cancel |
+| `GET /api/orders/live` | The same list as server-sent events, each time an order moves on |
 
 Errors look like `{"error": {"code", "message", "hint", "details"}}`.
+
+Most answers carry a `Server-Timing` header: the time the server took, and how much of it was spent
+waiting for the database. The server logs the same numbers for each request that uses the database.
 
 ## Hosting
 
@@ -162,17 +192,17 @@ App settings:
 |---|---|
 | Database schema, migration, demo user | Done |
 | Catalog, search filters, ETA, diet and allergen rules | Done |
-| M1 Sign-up, log-in, profile, guests | Done |
+| M1 Sign-up, log-in, profile, guests, shared demo login | Done, live |
 | M2 Commerce API and order-status simulator | Done |
-| M3 MCP server | Done |
+| M3 MCP server | Done, live, with a setup card for Claude Code and Cursor. Users can revoke their token |
 | Hosting | Live |
 | M4 Genie agent and web page | Done, live |
 | M5 Guardrails in code | Done: [each rule and where it is enforced](ARCHITECTURE.md#rules-and-where-they-are-enforced) |
 | M6 Evals | Done: 39 of 40 intents in the latest full run (38 in the first), and 15 of 15 traps |
 | Streaming replies with a visible tool trace | Done, live |
-| Quick, smooth page | Done: [how it works](ARCHITECTURE.md#how-the-page-stays-quick). Taps show at once, and motion respects "reduce motion" |
+| Quick, smooth page | Done, live: [how it works](ARCHITECTURE.md#how-the-page-stays-quick). Taps show at once. All four pages work at 360px, with the keyboard only, and with "reduce motion" |
 | Hinglish | Works in the conversations we tried ("haan" counts as yes); not part of the evals |
-| Order tracking | On the Orders page, which refreshes itself and runs at [demo speed](#demo-speed); not pushed into the chat |
+| Order tracking | Done, live. The server sends each step to the page, so the order in the chat, the Orders page and the thali move on by themselves, at [demo speed](#demo-speed) |
 | Memory of past orders, voice, group orders | Not built |
 
 ## Evals
@@ -236,7 +266,8 @@ again with today's rules, run 1 still gets 38 of 40. More on each failure is in
 
 ### Traps
 
-`npm run eval:traps` passed 15 of 15 on 22 Dec 2026, locally and on the live site: allergies written
+`npm run eval:traps` passed 15 of 15 on 22 Dec 2026, locally and on the live site, and again on the live
+site after both releases of 25 Dec 2026: allergies written
 in other words, diets, budgets approved in advance, missing, stolen, reused and outdated
 confirmations, closed restaurants, injected descriptions and mixed carts.
 

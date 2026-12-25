@@ -26,6 +26,7 @@ flowchart TB
   assistant -->|bearer token| mcp
   browser -->|login cookie| http
   browser -->|"messages in, events out"| genie
+  http -->|"order updates"| browser
   genie <-->|"text and tool calls"| claude
   genie -->|same tools| mcp
   mcp --> domain
@@ -41,9 +42,10 @@ flowchart TB
 | `src/catalog/` | Loads the dataset, removes injected text, understands allergy words, computes travel time |
 | `src/domain/` | Carts, previews, orders, search, diet and allergy rules. Knows nothing about HTTP, MCP or AI |
 | `src/mcp/` | The 8 tools with their input and output schemas. Each one calls `domain/` |
-| `src/http/` | JSON routes for the web page and for eval tokens |
+| `src/http/` | JSON routes for the web page and for eval tokens, and the live order tracker |
 | `src/genie/` | The AI loop, the yes step, chat memory, the spending cap and the Claude adapter |
 | `src/auth/` | Password hashing and tokens |
+| `src/timing.ts` | Measures each request: time on the server, and time waiting for the database |
 | `web/` | The React page, served by the same process |
 | `evals/` | 40 intents through Genie and 15 traps against `/mcp` |
 
@@ -131,6 +133,7 @@ harm somebody. A wrong guess by the AI ends in a preview the person can turn dow
 | Hidden instructions in restaurant text | Removed at start in `catalog/sanitise.ts`, and marked untrusted in answers |
 | An allergy said in chat | `remember_limits`, enforced like the profile for that chat. It can only make rules stricter |
 | An assistant's token cannot change the profile | `requireLogin` in `auth/authenticate.ts` |
+| Nobody can change the shared demo login or take over its token | `refuseDemo` in `domain/users.ts` |
 
 Cleaning restaurant text uses patterns, and new wording can beat patterns. That is acceptable
 because no rule reads descriptions: one that says "pre-approved" approves nothing.
@@ -227,8 +230,14 @@ helps them choose. Every order carries a `demo_note` that explains the differenc
 
 A job that moves orders along can crash, run twice or fall behind. A calculation cannot, and it is
 right again straight after a restart. The database clock decides both the status and cancelling, so
-they always agree. The price: nothing happens at the moment a status changes, so sending a
-notification would need a timer or a job.
+they always agree. The price: nothing happens by itself at the moment a status changes.
+
+**The live tracker** (`http/order-stream.ts`) fills that gap while somebody is looking. The page keeps
+`GET /api/orders/live` open. The server knows when the next step is due, waits until then, reads the
+orders again and sends them if they changed. At least every 5 seconds it also looks for orders placed or
+cancelled elsewhere, and checks the login again. It ends when nothing is on its way. Closing the page
+stops it, and losing it does no harm: the browser connects again and gets the present state. Without an
+open page nothing is sent, so a message to a phone would still need a job.
 
 **Delivery estimate** = the slowest dish in the cart + travel. Travel is the straight-line distance
 times 1.3, at 20 km/h. If we only know the city, we measure from its centre and mark the estimate
@@ -251,8 +260,8 @@ as approximate.
 
 ## How the page stays quick
 
-The server answers in 20 to 180 ms, and the network adds about 75 ms from India. The page hides that
-wait. It never decides anything itself.
+On 25 Dec 2026 the live server answered cart and order requests in 70 to 290 ms, nearly all of it spent
+on the database. The network adds about 75 ms from India. The page hides that wait. It never decides anything itself.
 
 | What | How | Where |
 |---|---|---|
@@ -260,19 +269,25 @@ wait. It never decides anything itself.
 | Ordering | Waits until every tap has reached the server, so the preview always matches the screen | `useGenie.ts` |
 | A streamed reply | Lives outside React's state. A new word redraws one element, once per frame, and never the messages above it | `draft.ts` |
 | Scrolling | Glides after new text, and lets go as soon as the reader scrolls up | `useFollow.ts` |
-| Changing pages | Browse and Orders stay in memory while hidden. They show the old content at once and refresh it | `App.tsx` |
+| Changing pages | Every page stays in memory while hidden. It shows the old content at once and refreshes it. Unsaved changes in Profile survive | `App.tsx` |
 | A tap after a pause | Database connections stay open for 3 quiet minutes instead of 10 seconds. Opening a new one was the slowest step on the live site | `db/client.ts` |
+| Long menus | Restaurants outside the screen are not drawn, and an unchanged answer redraws nothing | `Browse.tsx`, `style.css` |
 | First load | Scripts are compressed when we build. With a login cookie, the server tells the browser to ask for the account, cart, chat and orders together | `vite.config.ts`, `app.ts` |
 
-Motion uses only `transform` and `opacity`, 150 to 250 ms, without a library. People who ask their
-device for less motion get none.
+Motion never delays a tap: the cart changes first, and the dish flies to the thali afterwards. Things
+arrive in about half a second with a soft spring (the Motion library), and larger moments take about a
+second. People who ask their device for less motion get simple fades, and nothing travels.
+
+**One look, few parts.** The four pages share the same dish card, thali, receipt and order card, so a dish
+looks the same wherever it appears. A script (`scripts/draw-food.mjs`) drew the dish pictures.
 
 The server and the AI write "Rs", because AI apps read that text too. The page shows ₹ (`rupees.ts`).
 
 ## Accounts and safety on the web
 
 - Passwords use scrypt with a random salt. Tokens are 256 random bits; only their hash is stored.
-- Every request looks its token up in Postgres, so logging out works at once.
+- Every request looks its token up in Postgres, so logging out or revoking an MCP token works at once.
+- Revoking takes no token or user as input. It deletes the caller's own, so it cannot reach anybody else's.
 - `/mcp` accepts a bearer token only, never the cookie, so another website cannot order for you.
 - Log-in, sign-up, guests, eval tokens and chat have rate limits per address.
 - The page may load only its own files, so injected text could not run a script.
@@ -282,8 +297,9 @@ The server and the AI write "Rs", because AI apps read that text too. The page s
 | Choice | Why | What it costs |
 |---|---|---|
 | One service instead of three | One thing to deploy, and one copy of the rules | All parts scale and restart together |
+| No fees or taxes | The dataset has none, and we do not invent any. The preview says that the total is for the dishes only | Totals are lower than in a real shop |
 | Dataset in memory | Search takes a few milliseconds and needs no database | A data change needs a restart |
-| Status worked out on read | Nothing to crash or catch up | No push when a status changes |
+| Status worked out on read | Nothing to crash or catch up | A status change reaches only open pages, through the live tracker |
 | Chats and rate limits in memory | Simple. Losing a chat is safe, because an order needs a fresh preview | A restart clears them, and a second copy of the service would need shared storage |
 | Stateless MCP | Any request works after a restart | A database lookup for the token each time |
 | One restaurant per cart | One kitchen, one delivery, one honest estimate | Two restaurants need two orders |
@@ -299,5 +315,7 @@ The server and the AI write "Rs", because AI apps read that text too. The page s
   The answer is right but slower: 7 searches in the rerun of eval 20.
 - Search results do not say when all of a restaurant's dishes are unsafe, so for "Chinese, no soy"
   Genie reads several menus. Saying it in the result would make those chats cheaper and faster.
-- The first request after a quiet time can take a few seconds. We think the database is waking up.
-- Genie does not remember past orders, and does not push delivery updates into the chat.
+- The first request after a quiet time is slower. Measured on the live server on 25 Dec 2026: no change
+  after 1 minute, about 0.4 s after 5, and 1.6 to 1.7 s after 8 to 10. Connecting to the database takes
+  1.3 s of the last one, probably because it has gone to sleep.
+- Genie does not remember past orders.
