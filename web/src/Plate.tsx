@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Order } from "./api.js";
 import { Lid, Scooter } from "./art.js";
 import { dishPicture } from "./dish-picture.js";
-import { lively, secondsInAir, soft } from "./moves.js";
+import { leaving, lively, secondsInAir, soft } from "./moves.js";
 import { progress } from "./track.js";
 
 export interface Bowl { dish_id: string; name: string; quantity: number }
@@ -58,16 +58,19 @@ export function Plate({ bowls, order, plate, children }: Props) {
 function Served({ bowl, x, y, scale }: { bowl: Bowl; x: string; y: string; scale: number }) {
   // Appears when its flying picture lands. A dish that Genie added drops in at once.
   const landing = { ...lively, delay: secondsInAir(bowl.dish_id) };
+  const [quantity, setQuantity] = useState(bowl.quantity); // the badge also waits for the landing
+  useEffect(() => {
+    const timer = setTimeout(() => setQuantity(bowl.quantity), secondsInAir(bowl.dish_id) * 1000);
+    return () => clearTimeout(timer);
+  }, [bowl.dish_id, bowl.quantity]);
   return (
     <motion.div
       className="served" initial={{ opacity: 0, x, y, scale: 0, rotate: -90 }} animate={{ opacity: 1, x, y, scale, rotate: 0 }}
-      exit={{ opacity: 0, scale: 0, transition: { duration: 0.2 } }}
+      exit={leaving({ opacity: 0, scale: 0, transition: { duration: 0.2 } })}
       transition={{ x: soft, y: soft, default: landing, opacity: { duration: 0.15, delay: landing.delay } }}
     >
       <img src={dishPicture(bowl.name)} alt="" />
-      {bowl.quantity > 1 && (
-        <motion.b key={bowl.quantity} initial={{ scale: 1.7 }} animate={{ scale: 1 }} transition={landing}>{bowl.quantity}</motion.b>
-      )}
+      {quantity > 1 && <motion.b key={quantity} initial={{ scale: 1.7 }} animate={{ scale: 1 }} transition={lively}>{quantity}</motion.b>}
     </motion.div>
   );
 }
@@ -94,7 +97,7 @@ function OnItsWay({ order, ahead }: { order: Order; ahead: number }) {
           <motion.div
             className="lid" initial={{ opacity: 0, y: -260, scale: 1.5, rotate: -30 }}
             animate={{ opacity: 1, y: 0, scale: 1, rotate: 0, transition: { ...lively, delay: 0.2 } }}
-            exit={{ opacity: 0, y: -320, x: 120, rotate: 50, transition: { duration: 0.8, ease: [0.5, 0, 0.8, 0.5] } }}
+            exit={leaving({ opacity: 0, y: -320, x: 120, rotate: 50, transition: { duration: 0.8, ease: [0.5, 0, 0.8, 0.5] } })}
           >
             <Lid />
           </motion.div>

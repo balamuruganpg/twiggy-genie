@@ -3,6 +3,15 @@ import { useCallback, useRef, useState } from "react";
 const NEAR = 24; // pixels from the bottom that still count as "at the bottom"
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
+/** The bottom. But a placed order that is taller than the screen starts at its own top. */
+function end(el: HTMLElement): number {
+  let last = el.lastElementChild;
+  if (last?.querySelector(".thinking")) last = last.previousElementSibling; // it goes away in a moment
+  const bottom = el.scrollHeight - el.clientHeight;
+  if (!(last instanceof HTMLElement) || !last.classList.contains("whole")) return bottom;
+  return Math.min(bottom, last.offsetTop - el.offsetTop - NEAR);
+}
+
 /**
  * Keeps the newest message in view by gliding down, never by jumping. As soon as the
  * reader scrolls up it lets go, and it follows again when they return to the bottom.
@@ -18,9 +27,10 @@ export function useFollow() {
     frame.current = 0;
     const el = box.current;
     if (!el || !following.current) return;
-    const left = el.scrollHeight - el.clientHeight - el.scrollTop;
-    if (left < 1) return;
-    el.scrollTop += calm.matches ? left : Math.max(1, left * 0.2);
+    const left = end(el) - el.scrollTop;
+    if (Math.abs(left) < 1) return;
+    // Upwards only for a placed order: the preview above it just closed and became shorter.
+    el.scrollTop += calm.matches ? left : Math.sign(left) * Math.max(1, Math.abs(left) * 0.2);
     lastTop.current = el.scrollTop;
     frame.current = requestAnimationFrame(glide);
   }, []);
@@ -34,14 +44,14 @@ export function useFollow() {
 
   /** Straight to the end, without gliding: for opening a chat. */
   const jump = useCallback(() => {
-    if (box.current && following.current) box.current.scrollTop = box.current.scrollHeight;
+    if (box.current && following.current) box.current.scrollTop = end(box.current);
   }, []);
 
   const onScroll = useCallback(() => {
     const el = box.current;
     if (!el) return; // the last scroll event can arrive just after the page was hidden
     const near = el.scrollHeight - el.clientHeight - el.scrollTop < NEAR;
-    // We only ever move down, so moving up is the reader.
+    // Our own steps are in lastTop already, so any other way up is the reader.
     if (near) following.current = true;
     else if (el.scrollTop < lastTop.current - 1) following.current = false;
     lastTop.current = el.scrollTop;

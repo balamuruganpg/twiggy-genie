@@ -1,6 +1,6 @@
 // The movements that several parts of the page share. People who asked their device for less
 // motion get fades: MotionConfig in App.tsx stops everything that travels, turns or grows.
-import { animate, motion, useReducedMotion } from "motion/react";
+import { animate, motion, useReducedMotion, type TargetAndTransition } from "motion/react";
 import { useEffect, useRef } from "react";
 import { money } from "./rupees.js";
 
@@ -8,6 +8,10 @@ export const soft = { type: "spring", visualDuration: 0.45, bounce: 0.35 } as co
 export const lively = { type: "spring", visualDuration: 0.55, bounce: 0.45 } as const;
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** How something leaves. With less motion it fades where it is, instead of jumping away first. */
+export const leaving = (how: TargetAndTransition): TargetAndTransition =>
+  calm.matches ? { opacity: 0, transition: { duration: 0.2 } } : how;
 
 /** An amount that counts to its new value. Screen readers get the final one at once. */
 export function Amount({ value }: { value: number }) {

@@ -1,6 +1,7 @@
 // Turns the lines of the chat into what the page draws: the tool calls of one turn together,
 // and cards for the dishes those calls really found. Nothing here is made up.
 import type { Dish, Item, Menu, Search } from "./api.js";
+import { money } from "./rupees.js";
 import type { Row } from "./useGenie.js";
 
 export type ToolItem = Extract<Item, { type: "tool" }>;
@@ -34,8 +35,27 @@ function inTurn(menus: Menu[]): FoundDish[] {
   );
 }
 
-/** What Genie put on the thali comes first, then the results of its last search. */
-export function foundDishes(tools: ToolItem[]): FoundDish[] {
+const withoutSize = (name: string) => name.replace(/ \([^)]*\)/g, "");
+
+/**
+ * The found dishes that Genie's words name together with their restaurant, in the order it
+ * names them. If several sizes fit, the one whose price it says is meant.
+ */
+function namedIn(said: string, dishes: FoundDish[]): FoundDish[] {
+  const named = new Map<string, { dish: FoundDish; at: number; exact: boolean }>();
+  for (const dish of dishes) {
+    const at = said.indexOf(withoutSize(dish.name));
+    if (at === -1 || !said.includes(dish.restaurant.name)) continue;
+    const kind = `${dish.restaurant.id} ${withoutSize(dish.name)}`;
+    const exact = said.includes(money(dish.price));
+    const other = named.get(kind);
+    if (!other || (exact && !other.exact)) named.set(kind, { dish, at, exact });
+  }
+  return [...named.values()].sort((a, b) => a.at - b.at).map(({ dish }) => dish);
+}
+
+/** What Genie put on the thali comes first, then what it named, then the rest of its last search. */
+export function foundDishes(tools: ToolItem[], said = ""): FoundDish[] {
   const added = new Set(
     tools.filter((t) => t.ok && t.name === "add_to_cart").map((t) => t.input as { dish_id: string; quantity?: number })
       .filter((input) => input.quantity !== 0).map((input) => input.dish_id),
@@ -44,7 +64,7 @@ export function foundDishes(tools: ToolItem[]): FoundDish[] {
   const picked = searches.flat().filter((dish) => added.has(dish.id));
   const latest = searches.findLast((dishes) => dishes.length > 0) ?? [];
   const unique = new Map<string, FoundDish>();
-  for (const dish of [...picked, ...latest]) if (!unique.has(dish.id)) unique.set(dish.id, dish);
+  for (const dish of [...picked, ...namedIn(said, searches.flat()), ...latest]) if (!unique.has(dish.id)) unique.set(dish.id, dish);
   return [...unique.values()].slice(0, MAX_CARDS);
 }
 
@@ -59,7 +79,8 @@ export function toBlocks(rows: Row[], running: boolean): Block[] {
     from += turn.length;
     const tools = turn.filter(isTool);
     const isOpen = running && from === rows.length && ["user", "tool", "assistant"].includes(turn.at(-1)!.item.type);
-    const dishes = isOpen ? [] : foundDishes(tools.map((row) => row.item));
+    const said = turn.map(({ item }) => (item.type === "assistant" ? item.text : "")).join("\n");
+    const dishes = isOpen ? [] : foundDishes(tools.map((row) => row.item), said);
     const lastSearch = tools.findLast((row) => inTurn(menusIn(row.item)).length > 0);
     // The cards come after what Genie said about them, and before the next step.
     const after = turn.indexOf(lastSearch!);

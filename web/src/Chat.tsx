@@ -53,9 +53,7 @@ export function Chat({ genie, name, isShown, ideasOnPlate, orders, table }: Prop
   }, [actions, jump, loaded, isShown]);
   useEffect(() => follow(), [follow, rows]);
   // A turn starts with something the person did, so show its result even if they had scrolled up.
-  useEffect(() => {
-    if (busy) follow(true);
-  }, [follow, busy]);
+  useEffect(() => follow(busy), [follow, busy]);
   const blocks = useMemo(() => toBlocks(rows, busy), [rows, busy]);
   // Fetch the pictures while Genie is still writing about the dishes.
   const last = rows.at(-1)?.item;
@@ -77,7 +75,7 @@ export function Chat({ genie, name, isShown, ideasOnPlate, orders, table }: Prop
           const { item, still } = block.row;
           if (item.type === "order") {
             const order = orders.orders?.find((o) => o.order_id === item.order.order_id) ?? item.order;
-            return <Entering key={block.key} still={still}><OrderCard order={order} ahead={orders.ahead} still={still} onCancel={orders.cancel} /></Entering>;
+            return <Entering key={block.key} still={still} className="row whole"><OrderCard order={order} ahead={orders.ahead} still={still} onCancel={orders.cancel} /></Entering>;
           }
           const active = isActive(item, block.row === rows.at(-1), pending);
           return <ChatItem key={block.key} item={item} still={still} active={active} busy={active && busy} actions={actions} />;
@@ -166,10 +164,10 @@ function nextTurn(): number {
   return (start - now) / 1000;
 }
 
-function Entering({ still, className, children }: { still: boolean; className?: string; children: React.ReactNode }) {
+function Entering({ still, className = "row", children }: { still: boolean; className?: string; children: React.ReactNode }) {
   const [delay] = useState(() => (still ? 0 : nextTurn()));
   return (
-    <motion.div className={`row ${className ?? ""}`} initial={still ? false : { opacity: 0, y: 36, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ ...soft, delay }}>
+    <motion.div className={className} initial={still ? false : { opacity: 0, y: 36, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ ...soft, delay }}>
       {children}
     </motion.div>
   );
@@ -185,7 +183,7 @@ interface ItemProps {
 
 /** `memo`: a message that did not change is not drawn again. */
 const ChatItem = memo(function ChatItem(props: ItemProps) {
-  return <Entering still={props.still} className={props.item.type}><Content {...props} /></Entering>;
+  return <Entering still={props.still} className={props.item.type === "user" ? "row mine" : "row"}><Content {...props} /></Entering>;
 });
 
 function Content({ item, active, busy, actions }: ItemProps) {
