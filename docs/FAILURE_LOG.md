@@ -2,6 +2,14 @@
 
 Real failures found while building, and what changed.
 
+## 25 Dec 2026: with the keyboard, adding a dish lost your place
+
+- **Found by:** our own keyboard check of the new Browse page, before it was pushed or deployed. Genie's cards had the same fault. Written down after the fix, not before it.
+- **What happened:** after pressing Add with the Enter key, no part of the page had the focus.
+- **Cause:** "Add" turns into "− 1 +". The button that had the focus was removed, and nothing took over.
+- **Fix:** the focus moves to "+", and back to "Add" when the last one is taken off.
+- **Check:** a browser script adds and removes a dish with the keyboard only. It is not part of `npm test`, which has no browser.
+
 ## 25 Dec 2026: on a phone, the whole page slid away during an order
 
 - **Found by:** our own browser check at 360px, before this page was pushed or deployed. Written down after the fix, not before it.
