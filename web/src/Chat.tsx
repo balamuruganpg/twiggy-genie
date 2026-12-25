@@ -208,13 +208,14 @@ function Content({ item, active, busy, actions }: ItemProps) {
         </div>
       );
     case "preview": {
-      const { preview, question } = item;
+      const { preview } = item;
       const address = preview.delivery_address;
       return (
         <div className="receipt">
           <h2>{preview.restaurant?.name}</h2>
           <Lines items={preview.items} />
           <p className="total"><span>Total</span><b>{money(preview.total)}</b></p>
+          <p className="quiet">For the dishes only. Our data has no delivery fees or taxes.</p>
           <p>
             To {address.address_line ?? `the centre of ${address.city}`}, in {preview.eta_is_approximate && "about "}
             {preview.eta_minutes} minutes.
@@ -222,11 +223,11 @@ function Content({ item, active, busy, actions }: ItemProps) {
           {preview.warnings.map((warning) => <p key={warning} className="warning">{warning}</p>)}
           {active ? (
             <>
-              <p>{question}</p>
+              {preview.needs_extra_approval && <p>This is above your limit, so Genie will ask once more.</p>}
               <button className="go big" disabled={busy} onClick={() => void actions.confirm(preview.confirmation_id, false)}>
-                Yes, order for {money(preview.total)}
+                Yes, place this order
               </button>
-              <p className="quiet">Valid until {clock(preview.expires_at)}</p>
+              <p className="quiet">Or reply yes. Valid until {clock(preview.expires_at)}.</p>
             </>
           ) : <p className="quiet">This preview is closed.</p>}
         </div>

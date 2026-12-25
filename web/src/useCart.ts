@@ -65,6 +65,8 @@ export function useCart() {
         setProblem(null);
         return (sending.current ??= send().finally(() => (sending.current = null)));
       },
+      /** A refused tap belongs to the page where it was made. A cart that did not load stays a problem. */
+      dismiss: () => setProblem((old) => (old?.dishId ? null : old)),
       /** Resolves when every tap has reached the server. */
       settled: async () => void (await sending.current),
     };

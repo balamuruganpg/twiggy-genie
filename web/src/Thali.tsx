@@ -18,6 +18,7 @@ export const IDEAS = [
 export type Scene = "ideas" | "cart" | "order";
 interface Props {
   scene: Scene;
+  isReviewing: boolean; // the preview is open in the chat
   cart: Cart | null;
   order: Order | undefined;
   ahead: number; // the server's clock minus ours, in ms
@@ -32,7 +33,7 @@ interface Props {
 }
 
 /** One plate for the whole visit: first ideas, then the cart, then the order on its way. */
-export function Thali({ scene, cart, order, ahead, busy, problem, plate, onAsk, setQuantity, onEmpty, onReview, onClear }: Props) {
+export function Thali({ scene, isReviewing, cart, order, ahead, busy, problem, plate, onAsk, setQuantity, onEmpty, onReview, onClear }: Props) {
   const [open, setOpen] = useState(false); // on a phone, the lines of the cart unfold from the bar
   const items = cart?.items ?? [];
   const isOpen = open && scene === "cart" && items.length > 0;
@@ -81,16 +82,18 @@ export function Thali({ scene, cart, order, ahead, busy, problem, plate, onAsk, 
                   ))}
                 </AnimatePresence>
               </ul>
-              {cart.warnings.map((warning) => <p key={warning} className="warning">{inRupees(warning)}</p>)}
+              {!isReviewing && cart.warnings.map((warning) => <p key={warning} className="warning">{inRupees(warning)}</p>)}
               <div className="pay">
-                <p>
-                  <strong><Amount value={cart.total} /></strong>
-                  <small>{cart.eta_minutes === null ? "Counting the minutes" : `${cart.eta_is_approximate ? "about " : ""}${cart.eta_minutes} min to you`}</small>
-                </p>
+                {isReviewing ? <p>Your order is in the chat and waits for your yes.</p> : (
+                  <p>
+                    <strong><Amount value={cart.total} /></strong>
+                    <small>{cart.eta_minutes === null ? "Counting the minutes" : `${cart.eta_is_approximate ? "about " : ""}${cart.eta_minutes} min to you`}</small>
+                  </p>
+                )}
                 <button className="edit" aria-expanded={isOpen} aria-controls="cart-lines" onClick={() => setOpen(!open)}>{isOpen ? "Close" : "Edit"}</button>
-                <button className="go" disabled={busy} onClick={() => { setOpen(false); onReview(); }}>Review order</button>
+                {!isReviewing && <button className="go" disabled={busy} onClick={() => { setOpen(false); onReview(); }}>Review order</button>}
               </div>
-              <p className="promise">Nothing is ordered until you say yes.</p>
+              {!isReviewing && <p className="promise">Nothing is ordered until you say yes.</p>}
             </>
           ) : <p className="empty">{cart ? "Your thali is empty. Add a dish and it lands here." : problem ? "Your thali could not be loaded." : "Loading your thali"}</p>}
         </div>

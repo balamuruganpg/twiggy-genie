@@ -2,6 +2,15 @@
 
 Real failures found while building, and what changed.
 
+## 25 Dec 2026: a refused dish followed you to every page
+
+- **Found by:** a review of the live site. Reproduced on the deployed page at 360px and on a desktop before changing anything.
+- **What happened:** adding a dish from a second restaurant shows "The cart already has dishes from ...". The message then stayed on Orders, Profile and Genie, until the next change to the cart or a reload.
+- **Cause:** the message was cleared only by the next tap on a dish. Changing the page did not count.
+- **Fix:** changing the page clears a refused dish. A cart that could not be loaded still says so on every page.
+- **Check:** a browser script tries all pages at both sizes. It is not part of `npm test`, which has no browser.
+- **Not real:** the same review said that Browse loses its scroll position and search. It keeps both when you change pages. Only reloading the whole page starts it again, like any page.
+
 ## 25 Dec 2026: with the keyboard, adding a dish lost your place
 
 - **Found by:** our own keyboard check of the new Browse page, before it was pushed or deployed. Genie's cards had the same fault. Written down after the fix, not before it.

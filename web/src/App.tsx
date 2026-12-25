@@ -8,6 +8,7 @@ import type { NewDish } from "./cart-view.js";
 import { Chat, Composer } from "./Chat.js";
 import { dishPicture } from "./dish-picture.js";
 import type { Table } from "./Dishes.js";
+import { McpLink } from "./McpCard.js";
 import { fly, soft } from "./moves.js";
 import { Orders } from "./Orders.js";
 import { Placeholder } from "./Placeholder.js";
@@ -82,13 +83,17 @@ function Shop({ account, isNew, onAccount, onLogout }: {
   const [tab, setTab] = useState<Tab>("Genie");
   const plate = useRef<HTMLDivElement>(null);
   const orders = useOrders();
-  const { cart, problem, change, show, load, settled, empty } = useCart();
+  const { cart, problem, change, show, load, settled, empty, dismiss } = useCart();
   const genie = useGenie({ isNew, onCart: show, onOrder: orders.put, cartSaved: settled, loadOrders: orders.load });
   const { cartChanged, preview, say, reset } = genie.actions;
   useEffect(() => {
     for (const { dish } of IDEAS) new Image().src = dishPicture(dish);
   }, []);
 
+  function open(name: Tab) {
+    setTab(name);
+    dismiss();
+  }
   const setQuantity = useCallback((dishId: string, by: 1 | -1, dish?: NewDish) => {
     void change(dishId, by, dish).then((accepted) => accepted && cartChanged());
   }, [change, cartChanged]);
@@ -110,6 +115,8 @@ function Shop({ account, isNew, onAccount, onLogout }: {
   const order = moving ?? orders.orders?.find((o) => o.order_id === followed && o.status === "DELIVERED");
   const isFilled = (cart?.items.length ?? 0) > 0;
   const isStart = tab === "Genie" && genie.loaded && genie.rows.length === 0 && !genie.busy;
+  // The whole order is the last thing in the chat, so the thali need not repeat it.
+  const isReviewing = tab === "Genie" && genie.pending?.type === "order" && ["preview", "approval"].includes(genie.rows.at(-1)?.item.type ?? "");
   const scene: Scene = isFilled ? "cart" : order ? "order" : isStart && cart ? "ideas" : "cart";
 
   return (
@@ -117,9 +124,10 @@ function Shop({ account, isNew, onAccount, onLogout }: {
       <Leaf />
       <header>
         <span className="logo"><img src="/leaf.svg" alt="" /> Twiggy</span>
+        <McpLink account={account} />
         <nav aria-label="Main">
           {TABS.map((name) => (
-            <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>
+            <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => open(name)}>
               {tab === name && <motion.i layoutId="tab" transition={soft} />}
               <span>{name}</span>
             </button>
@@ -146,10 +154,10 @@ function Shop({ account, isNew, onAccount, onLogout }: {
         </Activity>
       </main>
       <Thali
-        scene={scene} cart={cart} order={order} ahead={orders.ahead} busy={genie.busy} problem={problem} plate={plate}
+        scene={scene} isReviewing={isReviewing} cart={cart} order={order} ahead={orders.ahead} busy={genie.busy} problem={problem} plate={plate}
         onAsk={say} setQuantity={setQuantity} onClear={() => setFollowed(null)}
         onEmpty={() => void empty().then((accepted) => accepted && cartChanged())}
-        onReview={() => { setTab("Genie"); void preview(); }}
+        onReview={() => { open("Genie"); void preview(); }}
       />
       <Composer busy={genie.busy} hidden={tab !== "Genie"} canReset={genie.rows.length > 0} onSend={(text) => void say(text)} onReset={reset} />
     </div>
