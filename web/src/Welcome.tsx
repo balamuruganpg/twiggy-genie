@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../../src/constants.js";
 import { api, ApiError, errorText } from "./api.js";
 import { Leaf } from "./art.js";
+import { McpLink } from "./McpCard.js";
 import { Plate } from "./Plate.js";
 import { NEW_PROFILE, ProfileFields } from "./ProfileFields.js";
 import { Warmup } from "./Warmup.js";
@@ -19,14 +21,16 @@ export function Welcome({ onDone }: { onDone(): Promise<void> }) {
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
+    const login = { email, password };
+    void enter(mode, mode === "guest" ? profile : mode === "signup" ? { ...profile, ...login } : login);
+  }
+  async function enter(how: Mode, body: object) {
     setBusy(true);
     setProblem("");
-    const login = { email, password };
-    const body = mode === "guest" ? profile : mode === "signup" ? { ...profile, ...login } : login;
     try {
-      await api("POST", `/auth/${mode}`, body);
+      await api("POST", `/auth/${how}`, body);
       await onDone();
     } catch (error) {
       setProblem(errorText(error) + (error instanceof ApiError ? ` ${error.hint}` : ""));
@@ -44,9 +48,10 @@ export function Welcome({ onDone }: { onDone(): Promise<void> }) {
           Every dish is checked against your diet and allergies. You see the full order first, and
           nothing is placed until you agree.
         </p>
+        <McpLink account={null} />
         <Plate bowls={SAMPLE} />
       </section>
-      <form onSubmit={(event) => void submit(event)}>
+      <form onSubmit={submit}>
         <div className="modes" role="group" aria-label="How to start">
           {(["guest", "signup", "login"] as const).map((id) => (
             <button key={id} type="button" aria-pressed={mode === id} onClick={() => { setMode(id); setProblem(""); }}>
@@ -77,6 +82,14 @@ export function Welcome({ onDone }: { onDone(): Promise<void> }) {
         {problem && <p className="problem" role="alert">{problem}</p>}
         <button className="go big" disabled={busy}>{busy ? "One moment…" : ACTION[mode]}</button>
         {mode === "guest" && <p className="quiet">No email needed. Your guest account stays in this browser for 7 days.</p>}
+        {mode !== "signup" && (
+          <div className="demo">
+            <p className="quiet">Or use the demo login: veg, peanut allergy, ₹500 budget. Everyone shares its cart and orders.</p>
+            <button type="button" className="plain" disabled={busy} onClick={() => void enter("login", { email: DEMO_EMAIL, password: DEMO_PASSWORD })}>
+              Demo login
+            </button>
+          </div>
+        )}
       </form>
       <Warmup />
     </div>

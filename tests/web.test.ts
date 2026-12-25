@@ -9,6 +9,7 @@ import type { Cart } from "../web/src/api.js";
 import { withChanges, type NewDish } from "../web/src/cart-view.js";
 import { createDraft } from "../web/src/draft.js";
 import { inRupees, money } from "../web/src/rupees.js";
+import { firstSentence, setups } from "../web/src/mcp-setup.js";
 
 test.each([
   ["Reply yes to place this order for Rs 231.", "Reply yes to place this order for ₹231."],
@@ -87,4 +88,15 @@ test("scripts are sent compressed, and early requests only for somebody with a l
   const known = await app.inject({ url: "/", cookies: { twiggy_session: "x" } });
   expect(known.headers.link).toContain("</api/cart>; rel=preload; as=fetch; crossorigin");
   await app.close();
+});
+
+test("the MCP setup holds the address and the token, and Cursor's part is valid JSON", () => {
+  const [claude, cursor] = setups("https://twiggy.example/mcp", "twg_abc");
+  expect(claude!.text).toBe(
+    'claude mcp add --transport http twiggy https://twiggy.example/mcp --header "Authorization: Bearer twg_abc"',
+  );
+  expect(JSON.parse(cursor!.text)).toEqual({
+    mcpServers: { twiggy: { url: "https://twiggy.example/mcp", headers: { Authorization: "Bearer twg_abc" } } },
+  });
+  expect(firstSentence("Check the cart. Orders nothing.")).toBe("Check the cart.");
 });

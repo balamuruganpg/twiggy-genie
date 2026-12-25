@@ -87,6 +87,8 @@ nav button { position: relative; background: none; padding-inline: 1.2rem; }
 nav i { position: absolute; inset: 0; border-radius: 99px; background: var(--ink); }
 nav span { position: relative; }
 nav [aria-current] { color: #fff; }
+.mcp-link { justify-self: start; box-shadow: 0 10px 24px -10px #2a103380; }
+.shop > header .mcp-link { margin-left: auto; font-size: 0.98rem; }
 .shop > main { grid-area: main; z-index: 2; min-height: 0; min-width: 0; }
 .view { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2a103350 #0000; mask-image: linear-gradient(#0000, #000 1.6rem); }
 
@@ -195,6 +197,19 @@ nav [aria-current] { color: #fff; }
 .on-phone { display: none; }
 .problem { color: #a81d0a; font-weight: 700; }
 
+/* How to connect another AI assistant */
+.mcp { width: min(44rem, 100vw - 1.6rem); max-height: calc(100dvh - 1.6rem); margin: auto; padding: 0; border: 0; border-radius: 1.8rem; color: inherit; overscroll-behavior: contain; }
+.mcp::backdrop { background: #2a1033b0; }
+.mcp[open] { animation: rise 0.4s var(--spring); }
+.mcp > div { display: grid; gap: 1.2rem; padding: 0 1.4rem 1.4rem; }
+.mcp header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-inline: -1.4rem; padding: 1rem 1.4rem 0.7rem; background: #fff; }
+.mcp header button { flex: none; }
+.mcp section { display: grid; gap: 0.5rem; min-width: 0; }
+.mcp ul { display: grid; gap: 0.5rem; }
+.mcp li code { display: block; font-size: 0.95rem; font-weight: 700; }
+.copyable { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.copyable pre { flex: 1; min-width: 0; }
+
 /* The thali: ideas, then the cart, then the order on its way */
 .table { grid-area: table; z-index: 1; min-height: 0; align-self: center; justify-self: center; max-height: 100%; display: grid; grid-template-rows: auto auto minmax(0, 1fr); justify-items: center; padding-bottom: 1.2rem; }
 .plate-box { width: min(29vw, 38vh); aspect-ratio: 1; }
@@ -278,6 +293,8 @@ legend { margin-bottom: 0.4rem; padding: 0; }
 .pitch .thali { width: min(24rem, 42vh); margin-top: 0.6rem; }
 .welcome form { position: relative; padding: clamp(1.25rem, 3vw, 2.2rem); border-radius: 2rem; background: #fff; box-shadow: 0 34px 50px -24px #1b0a22c0; }
 .modes { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0.3rem; border-radius: 99px; background: var(--soft); }
+.demo { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding-top: 0.9rem; border-top: 3px dotted #2a103340; }
+.demo button { flex: none; }
 .modes button { background: none; padding-inline: 0.4rem; }
 .modes button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .warmup { position: fixed; inset: 0; z-index: -1; overflow: hidden; opacity: 0.01; pointer-events: none; }
@@ -361,6 +378,9 @@ fieldset.receipt { align-content: start; justify-items: stretch; gap: 0.8rem; bo
   .logo { font-size: 1.45rem; }
   .logo img { width: 1.8rem; }
   .boot > header, .shop > header { padding: 0.6rem 0.8rem; min-height: 4.4rem; }
+  .shop > header { flex-wrap: wrap; justify-content: center; }
+  .shop > header nav { margin-left: auto; }
+  .shop > header .mcp-link { order: 1; flex: 1 0 100%; min-height: 2.1rem; margin: 0; font-size: 0.95rem; }
   .leaf { width: 190vw; right: -70vw; top: 66%; }
   .shop { grid-template: "header" auto "main" minmax(0, 1fr) "table" auto "say" auto / minmax(0, 1fr); }
   .log { padding: 1.4rem 1rem 1rem; }
@@ -432,6 +452,9 @@ fieldset.receipt { align-content: start; justify-items: stretch; gap: 0.8rem; bo
   .on-phone { display: block; justify-self: center; width: min(52vw, 28dvh); margin: 1.4rem 0 1.1rem; }
   .bubble { max-width: 94%; }
   .receipt { padding: 1.1rem 1.1rem 1.2rem; }
+  .mcp > div { padding: 0 1.1rem 1.2rem; }
+  .mcp header { margin-inline: -1.1rem; padding-inline: 1.1rem; }
+  .copyable pre { flex-basis: 100%; }
 
   .welcome { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.2rem; padding: 0.8rem 0.8rem 1.5rem; }
   .welcome .leaf { top: 78%; right: -60vw; }

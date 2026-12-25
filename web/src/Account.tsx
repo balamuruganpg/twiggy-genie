@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { DEMO_EMAIL } from "../../src/constants.js";
 import { api, errorText, type Account as AccountData } from "./api.js";
+import { McpLink } from "./McpCard.js";
 import { money } from "./rupees.js";
 import { changesIn, type Place } from "./profile-changes.js";
 import { Allergies, BudgetInput, CityChoice, DietPlates, type Profile } from "./ProfileFields.js";
@@ -64,6 +66,9 @@ export function Account({ account, onChange, onLogout }: {
   return (
     <section className="view"><div className="page">
       <h1>Profile</h1>
+      {account.email === DEMO_EMAIL && (
+        <p className="notice">The demo login is shared, so its profile cannot be changed. Log out and start as a guest to set your own.</p>
+      )}
       <form className="profile" onSubmit={(event) => void save(event)}>
         <fieldset className="receipt wide">
           <legend><h2>What do you eat?</h2></legend>
@@ -121,43 +126,20 @@ export function Account({ account, onChange, onLogout }: {
           </div>
         )}
       </form>
-      <McpAccess />
+      <McpAccess account={account} />
       <Leave email={account.email} onLogout={onLogout} />
     </div></section>
   );
 }
 
 /** For people who want to order from their own AI assistant. */
-function McpAccess() {
-  const [token, setToken] = useState("");
-  const [problem, setProblem] = useState("");
-  useEffect(() => () => setToken(""), []); // shown once: leaving the page hides it
-  const create = () =>
-    api<{ token: string }>("POST", "/me/mcp-token", {}).then(
-      (answer) => {
-        setToken(answer.token);
-        setProblem("");
-      },
-      (error: unknown) => setProblem(errorText(error)),
-    );
-  return (
-    <section className="receipt">
-      <h2>Use Twiggy in Claude or Cursor</h2>
-      <p>
-        Add <code>{location.origin}/mcp</code> as an MCP server with a bearer token. The token can order food,
-        but it cannot change this profile.
-      </p>
-      <button className="soft" onClick={() => void create()}>Create token</button>
-      {token && (
-        <>
-          <p role="status"><strong>Copy the token now.</strong> It is shown once, and it replaces any older one.</p>
-          <pre tabIndex={0}>{token}</pre>
-        </>
-      )}
-      {problem && <p className="problem" role="alert">{problem}</p>}
-    </section>
-  );
-}
+const McpAccess = ({ account }: { account: AccountData }) => (
+  <section className="receipt">
+    <h2>Your own AI assistant</h2>
+    <p>Claude Code or Cursor can order for you with a token. Here you create, replace or revoke it.</p>
+    <McpLink account={account}>Setup and token</McpLink>
+  </section>
+);
 
 function Leave({ email, onLogout }: { email: string | null; onLogout(): void }) {
   const [problem, setProblem] = useState("");
