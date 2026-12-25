@@ -17,6 +17,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await Promise.all(open.map((client) => client.close()));
+  app.server.closeAllConnections(); // fetch may open a spare one and never use it; closing would wait for it
   await app.close();
   await close();
 });
