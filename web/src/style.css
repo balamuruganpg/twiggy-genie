@@ -378,9 +378,7 @@ fieldset.receipt { align-content: start; justify-items: stretch; gap: 0.8rem; bo
   .logo { font-size: 1.45rem; }
   .logo img { width: 1.8rem; }
   .boot > header, .shop > header { padding: 0.6rem 0.8rem; min-height: 4.4rem; }
-  .shop > header { flex-wrap: wrap; justify-content: center; }
-  .shop > header nav { margin-left: auto; }
-  .shop > header .mcp-link { order: 1; flex: 1 0 100%; min-height: 2.1rem; margin: 0; font-size: 0.95rem; }
+  .shop > header .mcp-link { display: none; } /* no room beside the menu; Profile has it too */
   .leaf { width: 190vw; right: -70vw; top: 66%; }
   .shop { grid-template: "header" auto "main" minmax(0, 1fr) "table" auto "say" auto / minmax(0, 1fr); }
   .log { padding: 1.4rem 1rem 1rem; }
