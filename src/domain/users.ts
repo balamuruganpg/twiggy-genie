@@ -4,7 +4,7 @@ import { hashPassword, verifyPassword } from "../auth/password.js";
 import { issueToken, revokeMcpTokens } from "../auth/tokens.js";
 import { parseAllergens } from "../catalog/allergens.js";
 import { CITY_CENTRES, distanceKm, parseCity } from "../catalog/geo.js";
-import { CITIES, DIETS } from "../constants.js";
+import { CITIES, DEMO_EMAIL, DIETS } from "../constants.js";
 import { users } from "../db/schema.js";
 import { DomainError, storedText } from "../errors.js";
 import type { Context } from "./context.js";
@@ -167,9 +167,20 @@ export const createEvalUser = (ctx: Context, input: z.output<typeof evalProfileI
 export const createGuest = (ctx: Context, input: z.output<typeof guestInput>) =>
   createUserWithoutLogin(ctx, input, "session", GUEST_DAYS);
 
+/** Strangers share the demo login, so none of them may change its profile or take over its token. */
+function refuseDemo({ email }: Account): void {
+  if (email !== DEMO_EMAIL) return;
+  throw new DomainError(
+    "DEMO_ACCOUNT",
+    "The demo login is shared, so its profile and token cannot be changed.",
+    "Start as a guest to get your own.",
+  );
+}
+
 /** A token for Claude, Cursor or another MCP client. A new one replaces the old one. */
-export function createMcpToken({ db }: Context, userId: string): Promise<string> {
-  return db.transaction(async (tx) => {
+export async function createMcpToken(ctx: Context, userId: string): Promise<string> {
+  refuseDemo(await getAccount(ctx, userId));
+  return ctx.db.transaction(async (tx) => {
     await revokeMcpTokens(tx, userId);
     return issueToken(tx, userId, "mcp", MCP_TOKEN_DAYS);
   });
@@ -190,6 +201,7 @@ export async function updateAccount(
   input: z.output<typeof profilePatchInput>,
 ): Promise<Account> {
   const current = await getAccount(ctx, userId);
+  refuseDemo(current);
   const columns = toColumns(input, current.city);
   if (Object.keys(columns).length > 0) {
     await ctx.db.update(users).set(columns).where(eq(users.id, userId));

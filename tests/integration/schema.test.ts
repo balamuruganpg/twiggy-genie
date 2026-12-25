@@ -3,9 +3,10 @@ import { afterAll, expect, test } from "vitest";
 import { findToken } from "../../src/auth/tokens.js";
 import { loadCatalog } from "../../src/catalog/load.js";
 import { createDb } from "../../src/db/client.js";
-import { DEMO_EMAIL, DEMO_PASSWORD, seedDemoUser } from "../../src/db/demo-user.js";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../../src/constants.js";
+import { seedDemoUser } from "../../src/db/demo-user.js";
 import { cartItems, carts, confirmations, users } from "../../src/db/schema.js";
-import { logIn } from "../../src/domain/users.js";
+import { createMcpToken, logIn, updateAccount } from "../../src/domain/users.js";
 import { testDatabase } from "./env.js";
 
 const { db, close } = createDb(testDatabase().pooled);
@@ -33,11 +34,19 @@ test("seeding twice keeps one demo user, restores it and empties its cart", asyn
   expect(after).toHaveLength(1);
   expect(after[0]).toMatchObject({ id: user!.id, diet: "veg" });
   const login = { email: DEMO_EMAIL, password: DEMO_PASSWORD };
-  const token = await logIn({ db, catalog: loadCatalog() }, login);
+  const ctx = { db, catalog: loadCatalog() };
+  const token = await logIn(ctx, login);
   expect((await findToken(db, token))?.userId).toBe(user!.id);
   expect(await db.select().from(cartItems).where(eq(cartItems.cartId, cart!.id))).toEqual([]);
   const [emptied] = await db.select().from(carts).where(eq(carts.id, cart!.id));
   expect(emptied!.version).toBe(cart!.version + 1);
+
+  // Strangers share this login, so one of them must not remove the allergy or take over the token.
+  const refused = { code: "DEMO_ACCOUNT" };
+  await expect(updateAccount(ctx, user!.id, { allergens: [] })).rejects.toMatchObject(refused);
+  await expect(createMcpToken(ctx, user!.id)).rejects.toMatchObject(refused);
+  const [still] = await db.select().from(users).where(eq(users.id, user!.id));
+  expect(still!.allergens).toEqual(["peanut"]);
 });
 
 test("the database refuses an unapproved order above Rs 2,000", async () => {

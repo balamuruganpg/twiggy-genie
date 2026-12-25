@@ -1,6 +1,7 @@
 import { loadConfig } from "../config.js";
+import { DEMO_EMAIL } from "../constants.js";
 import { createDb } from "./client.js";
-import { DEMO_EMAIL, seedDemoUser } from "./demo-user.js";
+import { seedDemoUser } from "./demo-user.js";
 
 const { db, close } = createDb(loadConfig().DATABASE_URL);
 try {

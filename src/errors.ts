@@ -5,6 +5,7 @@ export type ErrorCode =
   | "NOT_FOUND"
   | "UNAUTHENTICATED"
   | "LOGIN_REQUIRED"
+  | "DEMO_ACCOUNT"
   | "INVALID_LOGIN"
   | "EMAIL_TAKEN"
   | "RATE_LIMITED"

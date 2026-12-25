@@ -1,11 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "../auth/password.js";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "../constants.js";
 import type { Db } from "./client.js";
 import { cartItems, carts, users } from "./schema.js";
-
-// Public on purpose: this throwaway login is printed in the README.
-export const DEMO_EMAIL = "demo@twiggy.example";
-export const DEMO_PASSWORD = "twiggy-demo-2026";
 
 const profile = {
   name: "Demo User",
