@@ -1,10 +1,10 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { buildApp } from "../../src/app.js";
-import { revokeToken } from "../../src/auth/tokens.js";
+import { findToken, revokeToken } from "../../src/auth/tokens.js";
 import { loadCatalog } from "../../src/catalog/load.js";
 import { createDb } from "../../src/db/client.js";
-import { createEvalUser, evalProfileInput } from "../../src/domain/users.js";
+import { createEvalUser, createGuest, evalProfileInput, guestInput } from "../../src/domain/users.js";
 import { testDatabase } from "./env.js";
 
 const { db, close } = createDb(testDatabase().pooled);
@@ -57,6 +57,17 @@ const rawPost = (token: string | null, body: unknown, headers: Record<string, st
     },
     body: JSON.stringify(body),
   });
+/** Somebody logged in on the website, who can manage a token. */
+async function person() {
+  const session = await createGuest(ctx, guestInput.parse({ diet: "nonveg", city: "Bengaluru" }));
+  const send = (method: "GET" | "POST" | "DELETE", more: { query?: Record<string, string>; body?: object } = {}) =>
+    app.inject({ method, url: "/api/me/mcp-token", cookies: { twiggy_session: session }, ...more });
+  return {
+    hasToken: async () => (await send("GET")).json().active as boolean,
+    createToken: async () => (await send("POST", { body: {} })).json().token as string,
+    revoke: async (more = {}) => ({ status: (await send("DELETE", more)).statusCode }),
+  };
+}
 const LIST = { jsonrpc: "2.0", id: 1, method: "tools/list" };
 
 describe.concurrent("protocol", () => {
@@ -125,6 +136,51 @@ describe.concurrent("protocol", () => {
     expect((await rawPost(token, LIST)).status).toBe(200);
     await revokeToken(db, token);
     expect((await rawPost(token, LIST)).status).toBe(401);
+  });
+
+  test.each([["2025", "legacy"], ["2026", { pin: "2026-07-28" }]] as const)(
+    "a revoked token is refused at once, also for a %s client that is already connected",
+    async (_name, version) => {
+      const me = await person();
+      expect(await me.hasToken()).toBe(false);
+      const token = await me.createToken();
+      expect(await me.hasToken()).toBe(true);
+      const { call } = await connect(token, version);
+      expect((await call("add_to_cart", { dish_id: "D0001" })).code).toBe("OK");
+
+      expect((await me.revoke()).status).toBe(200);
+      await expect(call("view_cart")).rejects.toThrow();
+      expect((await rawPost(token, LIST)).status).toBe(401);
+      expect(await me.hasToken()).toBe(false);
+      expect((await rawPost(await me.createToken(), LIST)).status).toBe(200); // a new one works
+    },
+  );
+
+  test("nobody can revoke another user's token", async () => {
+    const [owner, other] = await Promise.all([person(), person()]);
+    const token = await owner.createToken();
+    const othersToken = await other.createToken();
+    const ownerId = (await findToken(db, token))!.userId;
+
+    // Naming the owner or the token changes nothing: only the caller's own token goes.
+    const named = { token, user_id: ownerId };
+    expect((await other.revoke({ query: named, body: named })).status).toBe(200);
+    expect((await rawPost(othersToken, LIST)).status).toBe(401);
+    expect((await rawPost(token, LIST)).status).toBe(200);
+
+    // Without a log-in nothing is revoked, and an assistant's token cannot do it either.
+    const path = "/api/me/mcp-token";
+    expect((await app.inject({ method: "DELETE", url: path })).statusCode).toBe(401);
+    const headers = { authorization: `Bearer ${token}` };
+    expect((await app.inject({ method: "DELETE", url: path, headers })).statusCode).toBe(403);
+    expect((await rawPost(token, LIST)).status).toBe(200);
+  });
+
+  test("the website lists the same tools that an assistant gets", async () => {
+    const { tools } = await shopper();
+    const shown = (await app.inject({ url: "/api/mcp/tools" })).json().tools;
+    expect(shown).toEqual(tools.map(({ name, description }) => ({ name, description })));
+    expect(shown).toHaveLength(8);
   });
 
   test("20 users at once never see each other's carts", async () => {

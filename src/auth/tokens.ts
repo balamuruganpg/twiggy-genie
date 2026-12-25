@@ -46,6 +46,17 @@ export async function revokeToken(db: Db, token: string): Promise<void> {
   await db.delete(authTokens).where(eq(authTokens.tokenHash, hash(token)));
 }
 
+export async function hasMcpToken(db: Db, userId: string): Promise<boolean> {
+  const rows = await db
+    .select({ kind: authTokens.kind })
+    .from(authTokens)
+    .where(
+      and(eq(authTokens.userId, userId), eq(authTokens.kind, "mcp"), gt(authTokens.expiresAt, sql`now()`)),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function revokeMcpTokens(db: Db | Tx, userId: string): Promise<void> {
   await db
     .delete(authTokens)

@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { bearerToken, requireUser } from "../auth/authenticate.js";
 import type { Context } from "../domain/context.js";
 import { createMcpServer } from "./server.js";
+import { tools } from "./tools.js";
 
 /** The SDK works with web-standard requests, so convert Fastify's. */
 function toWebRequest(request: FastifyRequest): Request {
@@ -46,6 +47,11 @@ export function mcpRoutes(app: FastifyInstance, ctx: Context): void {
       await server.close();
     }
   }
+
+  // For the setup card on the website. The list itself is no secret; using it needs a token.
+  app.get("/api/mcp/tools", async () => ({
+    tools: tools.map(({ name, description }) => ({ name, description })),
+  }));
 
   app.all("/mcp", async (request, reply) => {
     // Bearer only, never the cookie: another website must not act as the user.

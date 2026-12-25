@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { requestToken, requireLogin, requireUser, SESSION_COOKIE } from "../auth/authenticate.js";
-import { revokeMcpTokens, revokeToken } from "../auth/tokens.js";
+import { hasMcpToken, revokeMcpTokens, revokeToken } from "../auth/tokens.js";
 import type { Context } from "../domain/context.js";
 import {
   createEvalUser,
@@ -77,11 +77,16 @@ export function accountRoutes(app: FastifyInstance, ctx: Context, secureCookies:
     return presentAccount(await updateAccount(ctx, userId, changes));
   });
 
+  app.get("/api/me/mcp-token", async (request) => ({
+    active: await hasMcpToken(ctx.db, await requireLogin(ctx.db, requestToken(request))),
+  }));
+
   app.post("/api/me/mcp-token", perMinute(10), async (request) => {
     const userId = await requireLogin(ctx.db, requestToken(request));
     return { token: await createMcpToken(ctx, userId) };
   });
 
+  // Takes no token or user: it can only ever revoke the caller's own.
   app.delete("/api/me/mcp-token", async (request) => {
     await revokeMcpTokens(ctx.db, await requireLogin(ctx.db, requestToken(request)));
     return { ok: true };
