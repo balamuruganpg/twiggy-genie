@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useState, type RefObject } from "react";
 import { clock, type Cart, type Order } from "./api.js";
 import { dishPicture } from "./dish-picture.js";
-import { Amount, leaving, lively, soft } from "./moves.js";
+import { Amount, leaving, lively, soft, touch } from "./moves.js";
 import { Plate } from "./Plate.js";
 import { inRupees, money } from "./rupees.js";
 import { statusLabel } from "./track.js";
@@ -58,7 +58,7 @@ export function Thali({ scene, cart, order, ahead, busy, problem, plate, onAsk, 
               initial={{ opacity: 0, y: -40, scale: 0.6, rotate: -50 }}
               animate={{ opacity: 1, y: 0, scale: 1, rotate: 0, transition: { ...lively, delay: 0.2 + i * 0.14 } }}
               exit={leaving({ opacity: 0, scale: 0.5, x: i % 2 ? 120 : -120, rotate: i % 2 ? 90 : -90, transition: { duration: 0.35, delay: i * 0.03 } })}
-              whileHover={{ scale: 1.07, transition: soft }} whileTap={{ scale: 0.93, transition: { duration: 0.08 } }}
+              {...touch}
             >
               <img src={dishPicture(idea.dish)} alt="" /><span>{idea.ask}</span>
             </motion.button>

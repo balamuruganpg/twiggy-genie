@@ -1,9 +1,9 @@
 // The plain functions behind the Genie page: which cards it shows, which picture a dish
 // gets and where the rider is. The page itself is checked in a browser.
 import { existsSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { loadCatalog } from "../src/catalog/load.js";
-import type { Item, Order } from "../web/src/api.js";
+import { api, type Item, type Order } from "../web/src/api.js";
 import { foundDishes, toBlocks, type ToolItem } from "../web/src/chat-view.js";
 import { pictureName } from "../web/src/dish-picture.js";
 import { progress, stageOf } from "../web/src/track.js";
@@ -83,4 +83,11 @@ test("the rider follows the server's status and never overtakes it", () => {
   expect(at("PREPARING", 0)).toBe(at("PREPARING", 120)); // or behind
   expect(at("DELIVERED", 0)).toBe(1);
   expect(stageOf({ status: "PLACED", timeline } as Order)).toBe(-1);
+});
+
+test("too many messages: the page says in plain words how long to wait", async () => {
+  const error = { code: "RATE_LIMITED", message: "Rate limit exceeded, retry in 41 seconds", hint: "Wait, then retry." };
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error }), { status: 429 }));
+  await expect(api("GET", "/cart")).rejects.toMatchObject({ message: "That was a lot in a short time.", hint: "Try again in 41 seconds." });
+  vi.unstubAllGlobals();
 });

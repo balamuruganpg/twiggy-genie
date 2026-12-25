@@ -33,6 +33,8 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
   if (response.ok) return response;
   const problem = await response.json().catch(() => null);
   const { code = "INTERNAL", message = "Something went wrong.", hint = "Try again shortly." } = problem?.error ?? {};
+  const wait = /^Rate limit exceeded, retry in (.+)$/.exec(message)?.[1]; // "41 seconds"
+  if (wait) throw new ApiError(code, "That was a lot in a short time.", `Try again in ${wait}.`);
   throw new ApiError(code, message, hint);
 }
 

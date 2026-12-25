@@ -2,6 +2,14 @@
 
 Real failures found while building, and what changed.
 
+## 25 Dec 2026: on a phone, the whole page slid away during an order
+
+- **Found by:** our own browser check at 360px, before this page was pushed or deployed. Written down after the fix, not before it.
+- **What happened:** while an order was on its way, the page moved up and to the left. The menu was gone and "New chat" was cut off.
+- **Cause:** the leaf in the background is larger than the screen. `overflow: hidden` hides the rest, but the browser can still scroll to it, for example when the focus moves.
+- **Fix:** `overflow: clip`, which leaves nothing to scroll to. The flying leaves of a placed order now end at the screen's edge too.
+- **Check:** a browser script pushes the page sideways and down and confirms that it stays put. It is not part of `npm test`, which has no browser.
+
 ## 23 Dec 2026: three quick taps on "+" added only one
 
 - **Found by:** measuring the page in Chrome, after the site felt slow to use.

@@ -13,6 +13,11 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 export const leaving = (how: TargetAndTransition): TargetAndTransition =>
   calm.matches ? { opacity: 0, transition: { duration: 0.2 } } : how;
 
+/** How an idea answers the pointer. With less motion a press dims it, and nothing grows. */
+export const touch = calm.matches
+  ? { whileTap: { opacity: 0.7, transition: { duration: 0.08 } } }
+  : { whileHover: { scale: 1.07, transition: soft }, whileTap: { scale: 0.93, transition: { duration: 0.08 } } };
+
 /** An amount that counts to its new value. Screen readers get the final one at once. */
 export function Amount({ value }: { value: number }) {
   const number = useRef<HTMLSpanElement>(null);

@@ -75,7 +75,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 
 /* App frame */
 .shop {
-  position: relative; height: 100dvh; overflow: hidden; display: grid; animation: appear 0.3s;
+  /* clip, not hidden: the leaf is larger than the screen, and moving the focus could scroll to it */
+  position: relative; height: 100dvh; overflow: hidden; overflow: clip; display: grid; animation: appear 0.3s;
   grid-template: "header header" auto "main table" minmax(0, 1fr) "say table" auto / minmax(0, 1fr) 42vw;
   background: radial-gradient(circle at 74% 46%, #ffe07a 0, var(--mango) 46%, #ffae12 100%);
 }
@@ -90,7 +91,7 @@ nav [aria-current] { color: #fff; }
 .view { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #2a103350 #0000; }
 
 /* Chat */
-.chat { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.chat { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; overflow: clip; }
 .log {
   grid-area: 1 / 1; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; display: flex; flex-direction: column; gap: 1rem;
   padding: 1.8rem 1.4rem 1.4rem clamp(1rem, 4vw, 3.5rem); mask-image: linear-gradient(#0000, #000 1.6rem);
@@ -267,7 +268,7 @@ legend { margin-bottom: 0.4rem; }
 .choices input:focus-visible + span { outline: 3px solid var(--brinjal); outline-offset: 3px; }
 
 /* First visit */
-.welcome { position: relative; min-height: 100dvh; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 34rem); align-items: center; gap: 2rem; padding: 1.5rem clamp(1rem, 4vw, 3.5rem); background: radial-gradient(circle at 24% 60%, #ffe07a 0, var(--mango) 46%, #ffae12 100%); }
+.welcome { position: relative; min-height: 100dvh; overflow: hidden; overflow: clip; display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 34rem); align-items: center; gap: 2rem; padding: 1.5rem clamp(1rem, 4vw, 3.5rem); background: radial-gradient(circle at 24% 60%, #ffe07a 0, var(--mango) 46%, #ffae12 100%); }
 .welcome .leaf { right: -30vw; top: 62%; }
 .pitch { position: relative; display: grid; gap: 1.2rem; align-content: center; }
 .pitch h1 { font-size: clamp(2.5rem, 5vw, 4.6rem); line-height: 0.95; letter-spacing: -0.035em; max-width: 13ch; }
@@ -316,6 +317,7 @@ article > button { background: var(--soft); }
   .leaf { width: 190vw; right: -70vw; top: 66%; }
   .shop { grid-template: "header" auto "main" minmax(0, 1fr) "table" auto "say" auto / minmax(0, 1fr); }
   .log { padding: 1.4rem 1rem 1rem; }
+  .log > .whole { width: calc(100% + 2rem); margin-inline: -1rem; padding-inline: 1rem; overflow-x: clip; } /* the leaves of a placed order end at the screen's edge */
   .page { padding: 0.8rem 1rem 2rem; }
 
   /* An empty chat: the words, then the plate with the ideas */
