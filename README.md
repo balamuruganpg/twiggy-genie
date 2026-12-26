@@ -122,6 +122,21 @@ Argument names are strict: a misspelt one is refused by name, not ignored.
 Above the budget or Rs 2,000, the first `place_order` is always refused with
 `OVER_BUDGET_NEEDS_APPROVAL`. Only after that does `approve_over_budget: true` count.
 
+### Tested in a real client
+
+On 26 Dec 2026 the live `/mcp` was tested from Claude Code in a separate folder:
+
+- Claude searched and showed a preview.
+- After approval, it placed one order for ₹272, and then tracked it.
+- Peanut dishes were marked unsafe, so Claude did not add them.
+
+<details>
+<summary>The session</summary>
+
+![Claude Code searches, shows a preview, orders after approval, tracks the order and leaves out peanut dishes](docs/screenshots/mcp-client.png)
+
+</details>
+
 ### Demo speed
 
 A real delivery takes 16 to 78 minutes with this dataset, too long to watch. So the **status** of an
